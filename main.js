@@ -17,22 +17,85 @@ const GROUND_Y = () => canvas.height * 0.78;
 const VIRTUAL_HEIGHT = 1080;
 function scale() { return canvas.height / VIRTUAL_HEIGHT; }
 
-// --- نظام المدخلات ---
+// ============================================
+// نظام المدخلات (Inputs)
+// ============================================
 const inputs = {
   p1: { left: false, right: false, jump: false, punch: false, kick: false, block: false },
   p2: { left: false, right: false, jump: false, punch: false, kick: false, block: false }
 };
 
-// إعداد عصا التحكم
+// --- نظام التخصيص (Customization) ---
+let isEditing = false;
+const savedLayout = JSON.parse(localStorage.getItem('mk_layout')) || {
+  p1: { scale: 100, joyPos: {x: 0, y: 0}, btnPos: {x: 0, y: 0} },
+  p2: { scale: 100, joyPos: {x: 0, y: 0}, btnPos: {x: 0, y: 0} }
+};
+
+function applyLayout() {
+  ['p1', 'p2'].forEach(p => {
+    const joy = document.querySelector(`#controls-${p} .joystick-container`) || document.querySelector(`#controls-${p} .dpad`);
+    const btns = document.querySelector(`#controls-${p} .action-buttons`);
+    
+    if (joy && savedLayout[p].joyPos) {
+      joy.style.transform = `translate(${savedLayout[p].joyPos.x}px, ${savedLayout[p].joyPos.y}px) scale(${savedLayout[p].scale / 100})`;
+    }
+    if (btns && savedLayout[p].btnPos) {
+      btns.style.transform = `translate(${savedLayout[p].btnPos.x}px, ${savedLayout[p].btnPos.y}px) scale(${savedLayout[p].scale / 100})`;
+    }
+    document.getElementById(`size-val-${p}`).textContent = savedLayout[p].scale + '%';
+  });
+}
+
+// دالة السحب (Drag)
+function makeDraggable(el, playerKey, type) {
+  let startX, startY, initialX, initialY;
+  
+  el.addEventListener('touchstart', (e) => {
+    if (!isEditing) return;
+    e.preventDefault();
+    const touch = e.touches[0];
+    startX = touch.clientX; startY = touch.clientY;
+    initialX = savedLayout[playerKey][type].x;
+    initialY = savedLayout[playerKey][type].y;
+  }, {passive: false});
+
+  window.addEventListener('touchmove', (e) => {
+    if (!isEditing || !startX) return;
+    e.preventDefault();
+    const touch = e.touches[0];
+    const dx = touch.clientX - startX;
+    const dy = touch.clientY - startY;
+    
+    savedLayout[playerKey][type].x = initialX + dx;
+    savedLayout[playerKey][type].y = initialY + dy;
+    
+    applyLayout();
+  }, {passive: false});
+
+  window.addEventListener('touchend', () => {
+    startX = null;
+    if (isEditing) localStorage.setItem('mk_layout', JSON.stringify(savedLayout));
+  });
+}
+
+// إعداد السحب للاعبين
+makeDraggable(document.querySelector('#controls-p1 .joystick-container'), 'p1', 'joyPos');
+makeDraggable(document.querySelector('#controls-p1 .action-buttons'), 'p1', 'btnPos');
+makeDraggable(document.querySelector('#controls-p2 .joystick-container'), 'p2', 'joyPos');
+makeDraggable(document.querySelector('#controls-p2 .action-buttons'), 'p2', 'btnPos');
+applyLayout(); // تطبيق الحفظ عند البداية
+
+// --- إعدادات عصا التحكم ---
 function setupJoystick(containerId, playerKey) {
   const container = document.getElementById(containerId);
-  const stick = container.querySelector('.joystick-stick');
   if (!container) return;
+  const stick = container.querySelector('.joystick-stick');
   let active = false; let center = { x: 0, y: 0 };
   const maxDist = container.clientWidth * 0.3;
 
   function updatePosition(e) {
-    if (!active) return;
+    if (!active || isEditing) return;
     const touch = e.touches ? e.touches[0] : e;
     let dx = touch.clientX - center.x; let dy = touch.clientY - center.y;
     const dist = Math.sqrt(dx * dx + dy * dy); const angle = Math.atan2(dy, dx);
@@ -43,35 +106,64 @@ function setupJoystick(containerId, playerKey) {
     inputs[playerKey].right = Math.cos(angle) * moveDist > threshold;
     inputs[playerKey].jump = Math.sin(angle) * moveDist < -threshold;
   }
-  container.addEventListener('touchstart', (e) => { e.preventDefault(); active = true; const r = container.getBoundingClientRect(); center = { x: r.left + r.width/2, y: r.top + r.height/2 }; updatePosition(e); }, {passive: false});
+  
+  container.addEventListener('touchstart', (e) => { 
+    if(isEditing) return;
+    e.preventDefault(); active = true; const r = container.getBoundingClientRect(); center = { x: r.left + r.width/2, y: r.top + r.height/2 }; updatePosition(e); 
+  }, {passive: false});
+  
   window.addEventListener('touchmove', (e) => { if(active) { e.preventDefault(); updatePosition(e); } }, {passive: false});
-  window.addEventListener('touchend', () => { active = false; stick.style.transform = `translate(0px, 0px)`; inputs[playerKey].left = inputs[playerKey].right = inputs[playerKey].jump = false; });
+  
+  window.addEventListener('touchend', () => { 
+    active = false; stick.style.transform = `translate(0px, 0px)`; inputs[playerKey].left = inputs[playerKey].right = inputs[playerKey].jump = false; 
+  });
 }
 
-// إعداد أزرار الضرب
 function setupActionButtons(playerKey) {
   const bind = (id, key) => {
     const btn = document.getElementById(id);
     if (!btn) return;
-    btn.addEventListener('touchstart', (e) => { e.preventDefault(); inputs[playerKey][key] = true; btn.classList.add('active'); }, {passive: false});
-    btn.addEventListener('touchend', (e) => { e.preventDefault(); inputs[playerKey][key] = false; btn.classList.remove('active'); });
+    btn.addEventListener('touchstart', (e) => { if(isEditing) return; e.preventDefault(); inputs[playerKey][key] = true; btn.classList.add('active'); }, {passive: false});
+    btn.addEventListener('touchend', (e) => { if(isEditing) return; e.preventDefault(); inputs[playerKey][key] = false; btn.classList.remove('active'); });
   };
   bind(`btn-punch-${playerKey}`, 'punch');
   bind(`btn-kick-${playerKey}`, 'kick');
   bind(`btn-block-${playerKey}`, 'block');
 }
 
-setupJoystick('joystick-p1', 'p1');
-setupJoystick('joystick-p2', 'p2');
-setupActionButtons('p1');
-setupActionButtons('p2');
+setupJoystick('joystick-p1', 'p1'); setupJoystick('joystick-p2', 'p2');
+setupActionButtons('p1'); setupActionButtons('p2');
 
-// قائمة الإعدادات
+// --- قائمة الإعدادات ---
 const settingsMenu = document.getElementById('settings-menu');
-document.getElementById('settings-btn').addEventListener('click', () => settingsMenu.classList.add('active'));
-document.getElementById('close-settings').addEventListener('click', () => settingsMenu.classList.remove('active'));
+document.getElementById('settings-btn').addEventListener('click', () => { 
+  settingsMenu.classList.add('active'); 
+  document.body.classList.add('editing-mode'); // تفعيل وضع التخصيص
+  isEditing = true;
+});
 
-// --- كلاس المقاتل ---
+document.getElementById('close-settings').addEventListener('click', () => { 
+  settingsMenu.classList.remove('active'); 
+  document.body.classList.remove('editing-mode'); // إيقاف وضع التخصيص
+  isEditing = false;
+  localStorage.setItem('mk_layout', JSON.stringify(savedLayout));
+});
+
+// أزرار التكبير والتصغير
+document.querySelectorAll('.size-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.target;
+    const action = btn.dataset.action;
+    if (action === 'plus') savedLayout[target].scale = Math.min(savedLayout[target].scale + 10, 200);
+    else savedLayout[target].scale = Math.max(savedLayout[target].scale - 10, 50);
+    
+    document.getElementById(`size-val-${target}`).textContent = savedLayout[target].scale + '%';
+    applyLayout();
+    localStorage.setItem('mk_layout', JSON.stringify(savedLayout));
+  });
+});
+
+// --- كلاس المقاتل (كما هو) ---
 class Fighter {
   constructor(x, facing = 1, colors = null) {
     this.x = x; this.y = 0; this.vx = 0; this.vy = 0;
@@ -79,61 +171,46 @@ class Fighter {
     this.state = 'idle'; this.animTime = 0; this.walkPhase = 0; this.attackTimer = 0;
     this.colors = colors || { skin: '#ffd7b5', hair: '#2b1a4a', hairTip: '#7a4dff', outfit: '#e63946', outfit2: '#1d3557', accent: '#ffd166', outline: '#1a0a2e' };
   }
-
   update(dt, input, opponent) {
     const SPEED = 450; const JUMP_V = -1150; const GRAVITY = 2800;
     if (this.attackTimer > 0) this.attackTimer -= dt;
-
     if (input.block) { this.vx = 0; this.state = 'block'; }
     else if (this.attackTimer <= 0) {
       if (input.left) this.vx = -SPEED;
       else if (input.right) this.vx = SPEED;
       else this.vx = 0;
     }
-
     if (input.jump && this.onGround) { this.vy = JUMP_V; this.onGround = false; }
-    
-    // تنفيذ الضربات
     if (input.punch && this.attackTimer <= 0) { this.attackTimer = 0.3; this.state = 'punch'; }
     if (input.kick && this.attackTimer <= 0) { this.attackTimer = 0.4; this.state = 'kick'; }
-
     this.vy += GRAVITY * dt; this.y += this.vy * dt; this.x += this.vx * dt;
     if (this.y >= 0) { this.y = 0; this.vy = 0; this.onGround = true; }
-
     const margin = 100; const arenaWidth = 1920;
     if (this.x < margin) this.x = margin;
     if (this.x > arenaWidth - margin) this.x = arenaWidth - margin;
     if (opponent) this.facing = (opponent.x > this.x) ? 1 : -1;
-
     if (this.state !== 'punch' && this.state !== 'kick' && this.state !== 'block') {
       if (!this.onGround) this.state = 'jump';
       else if (this.vx !== 0) this.state = 'walk';
       else this.state = 'idle';
     }
-
     this.animTime += dt; this.walkPhase += dt * (this.state === 'walk' ? 10 : 3);
   }
-
   render(ctx) {
     const s = scale(); const cx = this.x * s; const cy = GROUND_Y() - this.y * s;
     ctx.save(); ctx.translate(cx, cy); ctx.scale(this.facing * s, s);
     const breathe = Math.sin(this.animTime * 3) * 3;
     const walkSwing = this.state === 'walk' ? Math.sin(this.walkPhase) : 0;
     const crouch = this.state === 'jump' ? -20 : 0;
-
     ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(0, this.y * scale() + 8, 55 - Math.min(this.y/20, 30), 12, 0, 0, Math.PI*2); ctx.fill();
     this.drawLeg(ctx, -18, walkSwing * 25 + crouch, this.colors); this.drawLeg(ctx, 18, -walkSwing * 25 + crouch, this.colors);
     this.drawBody(ctx, breathe, this.colors);
-    
-    // رسم الأذرع بناءً على الحركة
     if (this.state === 'punch') { this.drawArm(ctx, -10, -40, this.colors, 70); this.drawArm(ctx, 38, walkSwing * 20, this.colors, 0); }
     else if (this.state === 'kick') { this.drawArm(ctx, -38, -walkSwing * 20, this.colors, 0); this.drawArm(ctx, 38, walkSwing * 20, this.colors, 0); }
     else { this.drawArm(ctx, -38, -walkSwing * 20, this.colors, 0); this.drawArm(ctx, 38, walkSwing * 20, this.colors, 0); }
-    
     this.drawHead(ctx, breathe, this.colors);
     ctx.restore();
   }
-
   drawLeg(ctx, xOff, angle, c) {
     ctx.save(); ctx.translate(xOff, -110); ctx.rotate(angle * Math.PI / 180);
     roundedRect(ctx, -14, 0, 28, 70, 14, c.outfit2, c.outline); roundedRect(ctx, -12, 60, 24, 55, 12, c.outfit2, c.outline); roundedRect(ctx, -18, 105, 36, 22, 10, c.outfit, c.outline);
@@ -157,11 +234,9 @@ class Fighter {
     ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(x, y, w, h, 0, 0, Math.PI*2); ctx.fill(); ctx.strokeStyle = c.outline; ctx.lineWidth = 3; ctx.stroke(); ctx.fillStyle = '#7a4dff'; ctx.beginPath(); ctx.arc(x + 2, y + 2, 8, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = '#1a0a2e'; ctx.beginPath(); ctx.arc(x + 2, y + 2, 4, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x - 2, y - 4, 3, 0, Math.PI*2); ctx.fill();
   }
 }
-
 function roundedRect(ctx, x, y, w, h, r, fill, outline) {
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r); ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); if (outline) { ctx.strokeStyle = outline; ctx.lineWidth = 5; ctx.stroke(); }
 }
-
 function drawBackground(ctx) {
   const W = canvas.width; const H = canvas.height; const groundY = GROUND_Y();
   const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY); skyGrad.addColorStop(0, '#2a1a5e'); skyGrad.addColorStop(0.4, '#7a4dff'); skyGrad.addColorStop(0.7, '#ff6ba8'); skyGrad.addColorStop(1, '#ffb26b'); ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, W, groundY);
@@ -180,16 +255,14 @@ function drawUI(ctx, p1, p2) {
 
 const p1 = new Fighter(600, 1, null);
 const p2 = new Fighter(1320, -1, { skin: '#ffd7b5', hair: '#1d3557', hairTip: '#00d2ff', outfit: '#00d2ff', outfit2: '#0a192f', accent: '#ffd166', outline: '#1a0a2e' });
-
 let lastTime = performance.now(); let accumulator = 0; const FIXED_DT = 1 / 120; let fpsTimer = 0; let frameCount = 0;
 
 function gameLoop(now) {
   requestAnimationFrame(gameLoop); let dt = (now - lastTime) / 1000; lastTime = now; if (dt > 0.25) dt = 0.25; accumulator += dt;
-  while (accumulator >= FIXED_DT) { update(FIXED_DT); accumulator -= FIXED_DT; }
+  while (accumulator >= FIXED_DT) { if(!isEditing) update(FIXED_DT); accumulator -= FIXED_DT; } // إيقاف اللعبة مؤقتاً أثناء التعديل
   render(); fpsTimer += dt; frameCount++; if (fpsTimer >= 0.5) { fpsEl.textContent = 'FPS: ' + Math.round(frameCount / fpsTimer); fpsTimer = 0; frameCount = 0; }
 }
 
 function update(dt) { p1.update(dt, inputs.p1, p2); p2.update(dt, inputs.p2, p1); }
 function render() { drawBackground(ctx); p1.render(ctx); p2.render(ctx); drawUI(ctx, p1, p2); }
-
 requestAnimationFrame(gameLoop);
