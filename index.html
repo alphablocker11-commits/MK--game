@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Shadow Samurai - Sprite Edition</title>
+<title>Shadow Samurai - True Combat</title>
 <style>
     * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
     body { background: #000; overflow: hidden; font-family: 'Segoe UI', Tahoma, sans-serif; touch-action: none; }
@@ -17,12 +17,12 @@
     .joystick-zone { width: 140px; height: 140px; background: rgba(255,255,255,0.1); border: 3px solid rgba(255,255,255,0.4); border-radius: 50%; display: flex; justify-content: center; align-items: center; }
     .joystick-knob { width: 60px; height: 60px; background: rgba(255,255,255,0.6); border-radius: 50%; box-shadow: 0 0 10px rgba(0,0,0,0.5); }
 
-    .action-buttons { display: flex; gap: 15px; pointer-events: auto; }
-    .action-btn { width: 75px; height: 75px; border-radius: 50%; background: rgba(0,0,0,0.6); border: 3px solid #fff; display: flex; justify-content: center; align-items: center; color: #fff; font-weight: bold; font-size: 16px; box-shadow: 0 4px 10px rgba(0,0,0,0.5); transition: transform 0.1s; }
+    .action-buttons { display: flex; gap: 15px; pointer-events: auto; flex-wrap: wrap; justify-content: flex-end; max-width: 300px; }
+    .action-btn { width: 75px; height: 75px; border-radius: 50%; background: rgba(0,0,0,0.6); border: 3px solid #fff; display: flex; justify-content: center; align-items: center; color: #fff; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0,0,0,0.5); transition: transform 0.1s; }
     .action-btn:active { transform: scale(0.9); background: rgba(255,255,255,0.3); }
     .action-btn.punch { border-color: #ffd166; color: #ffd166; }
     .action-btn.kick { border-color: #ff6b6b; color: #ff6b6b; }
-    .action-btn.block { border-color: #00d2ff; color: #00d2ff; }
+    .action-btn.shoot { border-color: #c77dff; color: #c77dff; }
 </style>
 </head>
 <body>
@@ -35,17 +35,14 @@
             <div class="joystick-knob"></div>
         </div>
         <div class="action-buttons">
-            <div class="action-btn punch" id="btn-punch">لكمة</div>
-            <div class="action-btn kick" id="btn-kick">رفسة</div>
-            <div class="action-btn block" id="btn-block">صد</div>
+            <div class="action-btn punch" id="btn-punch">رمي</div>
+            <div class="action-btn kick" id="btn-kick">سيف</div>
+            <div class="action-btn shoot" id="btn-shoot">سحر</div>
         </div>
     </div>
 </div>
 
 <script>
-// ============================================
-// إعدادات المحرك
-// ============================================
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d', { alpha: false });
 const fpsEl = document.getElementById('fps');
@@ -64,82 +61,63 @@ const GROUND_Y = () => canvas.height * 0.78;
 const VIRTUAL_HEIGHT = 1080;
 function scale() { return canvas.height / VIRTUAL_HEIGHT; }
 
-let isGameOver = false;
 let shakeTimer = 0;
-
-const inputs = {
-    p1: { left: false, right: false, jump: false, punch: false, kick: false, block: false }
-};
+const inputs = { p1: { left: false, right: false, jump: false, punch: false, kick: false, shoot: false } };
 
 // ============================================
-// نظام تحميل الصور (Sprite Loader)
+// تحميل الصور (بالأسماء الدقيقة)
 // ============================================
-// هنا نخبر المتصفح بتحميل كل الصور مسبقاً حتى لا تختفي أثناء اللعب
-const sprites = {
-    idle: [],
-    run: [],
-    // نضيف باقي الحركات لاحقاً
-};
+const sprites = { idle: [], run: [], sword: [], throw: [], jump: [], death: [], shoot: [], jumpShoot: [] };
 
-let loadedImages = 0;
-const totalImages = 9 + 9; // idle (9) + run (9)
-
-// دالة تحميل الصور
-function loadImages() {
-    // 1. تحميل صور الوقوف (Idle)
-    for (let i = 1; i <= 9; i++) {
+function loadSprites(prefix, count, targetArray) {
+    for (let i = 1; i <= count; i++) {
         const img = new Image();
-        const frameNum = String(i).padStart(4, '0');
-        // ملاحظة: تأكد أن الصور في نفس مسار index.html
-        img.src = `NEWNJIDLE${frameNum}.png`; 
-        sprites.idle.push(img);
-    }
-    // 2. تحميل صور المشي (Run)
-    for (let i = 1; i <= 9; i++) {
-        const img = new Image();
-        const frameNum = String(i).padStart(4, '0');
-        img.src = `NEWNJRUN${frameNum}.png`;
-        sprites.run.push(img);
+        const frameNum = String(i).padStart(4, '0'); 
+        img.src = `${prefix}${frameNum}.png`;
+        targetArray.push(img);
     }
 }
-loadImages();
+
+loadSprites('NEWNJIDLE', 9, sprites.idle);
+loadSprites('NEWNJRUN', 9, sprites.run);
+loadSprites('swordNJ', 9, sprites.sword);               
+loadSprites('NEWNJTHROW', 8, sprites.throw);            
+loadSprites('JUmpingninja', 9, sprites.jump);           
+loadSprites('deadnj', 9, sprites.death);                
+loadSprites('newnjshoot', 5, sprites.shoot);            // حركة السحر
+loadSprites('NJJUMPSHOOT', 2, sprites.jumpShoot);       // سحر في الهواء
 
 // ============================================
-// كلاس المقاتل (مع نظام Sprite)
+// كلاس المقاتل
 // ============================================
 class Fighter {
-    constructor(x, facing, isP1) {
+    constructor(x, facing) {
         this.x = x; this.y = 0; this.vx = 0; this.vy = 0;
         this.facing = facing; this.onGround = true;
         this.hp = 100; this.maxHp = 100;
-        
-        this.state = 'idle';
-        this.animTimer = 0;
-        this.currentFrame = 0;
-        this.animSpeed = 0.1; // سرعة تبديل الإطارات (كلما زاد، أسرع)
-        
-        this.attackTimer = 0; this.hasHit = false; 
-        this.hurtTimer = 0; this.isP1 = isP1;
-        this.width = 90; this.hitStun = 0;
+        this.state = 'idle'; this.animTimer = 0; this.currentFrame = 0;
+        this.attackTimer = 0; this.hasHit = false; this.width = 90;
     }
 
     update(dt, input, opponent) {
         const SPEED = 650; const JUMP_V = -1700; const GRAVITY = 6000;
 
         if (this.attackTimer > 0) this.attackTimer -= dt;
-        if (this.hurtTimer > 0) this.hurtTimer -= dt;
-        if (this.hitStun > 0) this.hitStun -= dt;
 
-        if (this.hitStun > 0) {
-            this.state = 'hurt'; this.vx *= 0.85;
+        if (this.hp <= 0) {
+            this.state = 'death'; this.vx = 0;
+        } else if (this.attackTimer > 0) {
+            // لا يتحرك أثناء الهجوم
         } else {
             if (input.left) { this.vx = -SPEED; this.facing = -1; }
             else if (input.right) { this.vx = SPEED; this.facing = 1; }
             else this.vx = 0;
 
             if (input.jump && this.onGround) { this.vy = JUMP_V; this.onGround = false; }
-            if (input.punch && this.attackTimer <= 0) { this.attackTimer = 0.25; this.state = 'punch'; this.hasHit = false; }
-            if (input.block) this.state = 'block';
+            
+            if (input.punch && this.attackTimer <= 0) { this.attackTimer = 0.4; this.state = 'punch'; this.hasHit = false; }
+            if (input.kick && this.attackTimer <= 0) { this.attackTimer = 0.5; this.state = 'sword'; this.hasHit = false; }
+            if (input.shoot && this.attackTimer <= 0) { this.attackTimer = 0.6; this.state = 'shoot'; this.hasHit = false; }
         }
 
         this.vy += GRAVITY * dt; this.y += this.vy * dt; this.x += this.vx * dt;
@@ -159,35 +137,62 @@ class Fighter {
         }
 
         // فحص الإصابة
-        if (this.attackTimer > 0 && !this.hasHit && opponent && this.hitStun <= 0) {
-            const reach = 120; 
+        if (this.attackTimer > 0 && !this.hasHit && opponent && opponent.hp > 0) {
+            let reach = 120; 
+            let dmg = 10;
+            
+            if (this.state === 'sword') { reach = 180; dmg = 20; }
+            if (this.state === 'shoot') { reach = 400; dmg = 15; } // السحر يصل لمسافة بعيدة
+
             const hitX = this.x + (this.facing * reach);
             const oppHitX = opponent.x;
-            if (Math.abs(hitX - oppHitX) < 60) {
-                opponent.hp = Math.max(0, opponent.hp - 10);
-                opponent.hitStun = 0.4; opponent.hurtTimer = 0.3; 
-                opponent.vx = this.facing * 500; 
-                shakeTimer = 0.15;
-                this.hasHit = true;
+            
+            // إذا كانت الضربة سحرية، تضرب من مسافة
+            if (this.state === 'shoot') {
+                if ((this.facing === 1 && oppHitX > this.x && oppHitX < hitX) || (this.facing === -1 && oppHitX < this.x && oppHitX > hitX)) {
+                    opponent.hp = Math.max(0, opponent.hp - dmg);
+                    opponent.vx = this.facing * 300; 
+                    shakeTimer = 0.2;
+                    this.hasHit = true;
+                }
+            } else {
+                if (Math.abs(hitX - oppHitX) < 60) {
+                    opponent.hp = Math.max(0, opponent.hp - dmg);
+                    opponent.vx = this.facing * 500; 
+                    shakeTimer = 0.2;
+                    this.hasHit = true;
+                }
             }
         }
 
         // تحديث الحالة
-        if (this.state !== 'punch' && this.state !== 'hurt') {
+        if (this.hp <= 0) {
+            this.state = 'death';
+        } else if (this.attackTimer <= 0) {
             if (!this.onGround) this.state = 'jump';
             else if (this.vx !== 0) this.state = 'run';
             else this.state = 'idle';
         }
 
-        // تحديث إطارات الحركة (Animation Timer)
+        // تحديث إطارات الرسوم المتحركة
         this.animTimer += dt;
-        if (this.animTimer > this.animSpeed) {
+        const animSpeed = this.state === 'run' ? 0.1 : 0.15;
+        if (this.animTimer > animSpeed) {
             this.animTimer = 0;
             this.currentFrame++;
-            // إعادة الإطار للصفر إذا وصلنا للنهاية
-            if (this.state === 'idle' && this.currentFrame >= sprites.idle.length) this.currentFrame = 0;
-            if (this.state === 'run' && this.currentFrame >= sprites.run.length) this.currentFrame = 0;
-            if (this.state === 'punch') this.currentFrame = 0; // اللكمة حالياً إطار واحد
+            
+            let arr = sprites.idle;
+            if (this.state === 'run') arr = sprites.run;
+            else if (this.state === 'punch') arr = sprites.throw;
+            else if (this.state === 'sword') arr = sprites.sword;
+            else if (this.state === 'shoot') arr = sprites.shoot;
+            else if (this.state === 'jump') arr = sprites.jump;
+            else if (this.state === 'death') arr = sprites.death;
+
+            if (this.currentFrame >= arr.length) {
+                this.currentFrame = 0;
+                if (this.state === 'death') this.currentFrame = arr.length - 1; 
+            }
         }
     }
 
@@ -195,23 +200,21 @@ class Fighter {
         const s = scale(); const cx = this.x * s; const cy = GROUND_Y() - this.y * s;
         ctx.save(); ctx.translate(cx, cy); ctx.scale(this.facing * s, s);
 
-        // اختيار الصورة المناسبة بناءً على الحالة والإطار
         let imgToDraw = null;
         if (this.state === 'idle') imgToDraw = sprites.idle[this.currentFrame];
         else if (this.state === 'run') imgToDraw = sprites.run[this.currentFrame];
-        else if (this.state === 'punch') imgToDraw = sprites.idle[0]; // نستخدم صورة الوقوف مؤقتاً لللكمة
-        else imgToDraw = sprites.idle[0];
+        else if (this.state === 'punch') imgToDraw = sprites.throw[this.currentFrame];
+        else if (this.state === 'sword') imgToDraw = sprites.sword[this.currentFrame];
+        else if (this.state === 'shoot') imgToDraw = sprites.shoot[this.currentFrame];
+        else if (this.state === 'jump') imgToDraw = sprites.jump[this.currentFrame];
+        else if (this.state === 'death') imgToDraw = sprites.death[this.currentFrame];
 
-        // رسم الصورة
         if (imgToDraw && imgToDraw.complete) {
-            // رسم الظل
             ctx.fillStyle = 'rgba(0,0,0,0.3)';
             ctx.beginPath(); ctx.ellipse(0, this.y * scale() + 8, 60, 15, 0, 0, Math.PI*2); ctx.fill();
-            
-            // رسم الصورة (هنا نتحكم بالحجم: العرض 200 والارتفاع 200)
-            ctx.drawImage(imgToDraw, -100, -200, 200, 200);
+            // رسم الصورة (نعدل الأبعاد لتناسب اللعبة)
+            ctx.drawImage(imgToDraw, -120, -220, 240, 240);
         }
-
         ctx.restore();
     }
 }
@@ -221,55 +224,27 @@ class Fighter {
 // ============================================
 function drawBackground(ctx) {
     const W = canvas.width; const H = canvas.height; const groundY = GROUND_Y();
-    // خلفية غروب
     const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY); 
     skyGrad.addColorStop(0, '#2a1a5e'); skyGrad.addColorStop(1, '#ffb26b'); 
     ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, W, groundY);
-    
-    // أرضية
     const groundGrad = ctx.createLinearGradient(0, groundY, 0, H); 
     groundGrad.addColorStop(0, '#4a2a6e'); groundGrad.addColorStop(1, '#1a0a2e'); 
     ctx.fillStyle = groundGrad; ctx.fillRect(0, groundY, W, H - groundY); 
-    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 5; 
-    ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(W, groundY); ctx.stroke();
 }
 
 function drawUI(ctx, p1, p2) {
     const W = canvas.width; const barWidth = W * 0.35; const barHeight = W * 0.025; const padding = W * 0.04; const y = W * 0.04;
-    // صحة اللاعب 1
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(padding, y, barWidth, barHeight); 
     ctx.fillStyle = '#00d2ff'; ctx.fillRect(padding, y, barWidth * (p1.hp/p1.maxHp), barHeight); 
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.strokeRect(padding, y, barWidth, barHeight);
-    // صحة اللاعب 2
+    ctx.strokeStyle = '#fff'; ctx.strokeRect(padding, y, barWidth, barHeight);
     const p2X = W - padding - barWidth; 
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(p2X, y, barWidth, barHeight); 
     ctx.fillStyle = '#ff6b00'; ctx.fillRect(p2X + barWidth * (1 - p2.hp/p2.maxHp), y, barWidth * (p2.hp/p2.maxHp), barHeight); 
     ctx.strokeStyle = '#fff'; ctx.strokeRect(p2X, y, barWidth, barHeight);
 }
 
-// ============================================
-// إنشاء الشخصيات وحلقة اللعبة
-// ============================================
-const p1 = new Fighter(600, 1, true);
-const p2 = new Fighter(1320, -1, false); // نستخدم نفس الصور للاعب الثاني مؤقتاً
-
-let aiTimer = 0;
-const aiInput = { left: false, right: false, jump: false, punch: false, kick: false, block: false };
-function updateAI(dt) {
-    if (p2.hp === 0 || p2.hitStun > 0) return;
-    aiTimer -= dt;
-    aiInput.left = false; aiInput.right = false; aiInput.punch = false; aiInput.block = false;
-    const dist = Math.abs(p1.x - p2.x);
-    if (aiTimer <= 0) {
-        if (dist > 200) { if (p1.x < p2.x) aiInput.left = true; else aiInput.right = true; aiTimer = 0.15; } 
-        else {
-            const action = Math.random();
-            if (action < 0.6) aiInput.punch = true;
-            else if (action < 0.9) aiInput.block = true;
-            aiTimer = 0.2 + Math.random() * 0.2;
-        }
-    }
-}
+const p1 = new Fighter(600, 1);
+const p2 = new Fighter(1320, -1); 
 
 let lastTime = performance.now(); let accumulator = 0; const FIXED_DT = 1 / 120; let fpsTimer = 0; let frameCount = 0;
 
@@ -279,30 +254,21 @@ function gameLoop(now) {
     
     accumulator += dt;
     while (accumulator >= FIXED_DT) { 
-        if (!isGameOver) { 
-            p1.update(FIXED_DT, inputs.p1, p2); 
-            updateAI(FIXED_DT); p2.update(FIXED_DT, aiInput, p1); 
-        } 
+        p1.update(FIXED_DT, inputs.p1, p2); 
+        p2.update(FIXED_DT, {left:false, right:false, jump:false, punch:false, kick:false, shoot:false}, p1); 
         accumulator -= FIXED_DT; 
     }
 
     if (shakeTimer > 0) shakeTimer -= dt;
-    render();
+    
+    let sx = 0, sy = 0;
+    if (shakeTimer > 0) { sx = (Math.random() - 0.5) * 10; sy = (Math.random() - 0.5) * 10; }
+    ctx.save(); ctx.translate(sx, sy);
+    drawBackground(ctx); p1.render(ctx); p2.render(ctx); drawUI(ctx, p1, p2);
+    ctx.restore();
 
     fpsTimer += dt; frameCount++; 
     if (fpsTimer >= 0.5) { fpsEl.textContent = 'FPS: ' + Math.round(frameCount / fpsTimer); fpsTimer = 0; frameCount = 0; }
-}
-
-function render() {
-    let sx = 0, sy = 0;
-    if (shakeTimer > 0) { sx = (Math.random() - 0.5) * 20; sy = (Math.random() - 0.5) * 20; }
-
-    ctx.save();
-    ctx.translate(sx, sy);
-    drawBackground(ctx); 
-    p1.render(ctx); p2.render(ctx); 
-    drawUI(ctx, p1, p2);
-    ctx.restore();
 }
 
 // إعداد اللمس
@@ -326,7 +292,7 @@ function setupTouch() {
         btn.addEventListener('touchstart', (e) => { e.preventDefault(); inputs.p1[key] = true; btn.classList.add('active'); }, {passive: false});
         btn.addEventListener('touchend', (e) => { e.preventDefault(); inputs.p1[key] = false; btn.classList.remove('active'); });
     };
-    bindBtn('btn-punch', 'punch'); bindBtn('btn-kick', 'kick'); bindBtn('btn-block', 'block');
+    bindBtn('btn-punch', 'punch'); bindBtn('btn-kick', 'kick'); bindBtn('btn-shoot', 'shoot');
 }
 setupTouch();
 requestAnimationFrame(gameLoop);
