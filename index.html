@@ -49,10 +49,17 @@
 </div>
 
 <!-- شاشة الإعدادات -->
-<!-- شاشة الإعدادات -->
 <div id="settings-menu">
   <h2>إعدادات التحكم</h2>
   
+  <div class="setting-row">
+    <label>طور اللعب:</label>
+    <select id="game-mode">
+      <option value="pvp">لاعب ضد لاعب (2P)</option>
+      <option value="pvc" selected>لاعب ضد الكمبيوتر (1P)</option>
+    </select>
+  </div>
+
   <div class="setting-row">
     <label>نوع الحركة:</label>
     <select id="control-type">
@@ -61,30 +68,22 @@
     </select>
   </div>
 
-  <div class="setting-row">
+  <div class="setting-row" id="size-p1-row">
     <label>حجم الأزرار (لاعب 1):</label>
     <button class="size-btn" data-target="p1" data-action="minus">-</button>
     <span id="size-val-p1">100%</span>
     <button class="size-btn" data-target="p1" data-action="plus">+</button>
   </div>
 
-  <div class="setting-row">
+  <div class="setting-row" id="size-p2-row" style="display: none;">
     <label>حجم الأزرار (لاعب 2):</label>
     <button class="size-btn" data-target="p2" data-action="minus">-</button>
     <span id="size-val-p2">100%</span>
     <button class="size-btn" data-target="p2" data-action="plus">+</button>
   </div>
 
-  <p style="font-size: 12px; color: #aaa;">اسحب الأزرار على الشاشة لتحريكها</p>
+  <p style="font-size: 14px; color: #aaa; margin-top: 10px;">اسحب الأزرار على الشاشة لتحريكها</p>
 
-  <button id="close-settings">إغلاق وحفظ</button>
-</div>
-  <h2>إعدادات التحكم</h2>
-  <label>نوع الحركة:</label>
-  <select id="control-type">
-    <option value="joystick">عصا تحكم (Joystick)</option>
-    <option value="dpad">أزرار اتجاهات (D-Pad)</option>
-  </select>
   <button id="close-settings">إغلاق وحفظ</button>
 </div>
 
