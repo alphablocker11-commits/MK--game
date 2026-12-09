@@ -49,7 +49,36 @@
 </div>
 
 <!-- شاشة الإعدادات -->
+<!-- شاشة الإعدادات -->
 <div id="settings-menu">
+  <h2>إعدادات التحكم</h2>
+  
+  <div class="setting-row">
+    <label>نوع الحركة:</label>
+    <select id="control-type">
+      <option value="joystick">عصا تحكم (Joystick)</option>
+      <option value="dpad">أزرار اتجاهات (D-Pad)</option>
+    </select>
+  </div>
+
+  <div class="setting-row">
+    <label>حجم الأزرار (لاعب 1):</label>
+    <button class="size-btn" data-target="p1" data-action="minus">-</button>
+    <span id="size-val-p1">100%</span>
+    <button class="size-btn" data-target="p1" data-action="plus">+</button>
+  </div>
+
+  <div class="setting-row">
+    <label>حجم الأزرار (لاعب 2):</label>
+    <button class="size-btn" data-target="p2" data-action="minus">-</button>
+    <span id="size-val-p2">100%</span>
+    <button class="size-btn" data-target="p2" data-action="plus">+</button>
+  </div>
+
+  <p style="font-size: 12px; color: #aaa;">اسحب الأزرار على الشاشة لتحريكها</p>
+
+  <button id="close-settings">إغلاق وحفظ</button>
+</div>
   <h2>إعدادات التحكم</h2>
   <label>نوع الحركة:</label>
   <select id="control-type">
