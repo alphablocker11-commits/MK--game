@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Shadow Samurai - VS CPU</title>
+<title>Shadow Samurai - True Combat</title>
 <style>
     * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
     body { background: #000; overflow: hidden; font-family: 'Segoe UI', Tahoma, sans-serif; touch-action: none; }
@@ -11,7 +11,6 @@
     
     #fps { position: fixed; top: 15px; left: 15px; color: #0f0; font-family: monospace; background: rgba(0,0,0,0.6); padding: 5px 10px; border-radius: 5px; z-index: 10; }
 
-    /* قائمة اختيار الصعوبة */
     .difficulty-menu { position: fixed; top: 15px; left: 120px; z-index: 50; }
     .difficulty-menu select { background: rgba(0,0,0,0.7); color: white; padding: 8px; border: 1px solid #ff6b00; border-radius: 5px; font-size: 14px; }
 
@@ -26,6 +25,11 @@
     .action-btn.punch { border-color: #ffd166; color: #ffd166; }
     .action-btn.kick { border-color: #ff6b6b; color: #ff6b6b; }
     .action-btn.shoot { border-color: #c77dff; color: #c77dff; }
+
+    /* شاشة النهاية */
+    #game-over { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.85); display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 100; }
+    #game-over h1 { color: #ff0000; font-size: 100px; text-shadow: 0 0 20px red; margin-bottom: 20px; }
+    #btn-restart { padding: 15px 40px; background: #ff3333; color: white; font-size: 24px; font-weight: bold; border: none; border-radius: 10px; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -54,11 +58,17 @@
     </div>
 </div>
 
+<div id="game-over">
+    <h1>K.O!</h1>
+    <button id="btn-restart">العب مرة أخرى</button>
+</div>
+
 <script>
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d', { alpha: false });
 const fpsEl = document.getElementById('fps');
 const diffSelect = document.getElementById('diff-select');
+const gameOverScreen = document.getElementById('game-over');
 
 let currentDifficulty = 'medium';
 diffSelect.addEventListener('change', (e) => { currentDifficulty = e.target.value; });
@@ -78,7 +88,40 @@ const VIRTUAL_HEIGHT = 1080;
 function scale() { return canvas.height / VIRTUAL_HEIGHT; }
 
 let shakeTimer = 0;
-let hitStopTimer = 0; // تجميد الشاشة عند الضرب
+let hitStopTimer = 0; 
+let isGameOver = false;
+
+// نظام المؤثرات (Particles)
+const particles = [];
+function spawnParticles(x, y, color, count = 10) {
+    for (let i = 0; i < count; i++) {
+        particles.push({
+            x: x, y: y,
+            vx: (Math.random() - 0.5) * 20,
+            vy: (Math.random() - 0.5) * 20 - 5,
+            life: 1.0, color: color, size: Math.random() * 8 + 4
+        });
+    }
+}
+
+function updateParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+        let p = particles[i];
+        p.x += p.vx; p.y += p.vy; p.vy += 1; // جاذبية
+        p.life -= dt * 2;
+        if (p.life <= 0) particles.splice(i, 1);
+    }
+}
+
+function drawParticles(ctx) {
+    const s = scale();
+    particles.forEach(p => {
+        ctx.fillStyle = p.color; ctx.globalAlpha = Math.max(0, p.life);
+        ctx.beginPath(); ctx.arc(p.x * s, GROUND_Y() - p.y * s, p.size * s * p.life, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.globalAlpha = 1.0;
+}
+
 const inputs = { p1: { left: false, right: false, jump: false, punch: false, kick: false, shoot: false } };
 
 // تحميل الصور
@@ -123,6 +166,7 @@ class Fighter {
             else if (input.right) { this.vx = SPEED; this.facing = 1; }
             else this.vx = 0;
 
+            // منع القفز إذا لم يكن على الأرض
             if (input.jump && this.onGround) { this.vy = JUMP_V; this.onGround = false; }
             
             if (input.punch && this.attackTimer <= 0) { this.attackTimer = 0.4; this.state = 'punch'; this.hasHit = false; }
@@ -130,12 +174,18 @@ class Fighter {
             if (input.shoot && this.attackTimer <= 0) { this.attackTimer = 0.6; this.state = 'shoot'; this.hasHit = false; }
         }
 
-        this.vy += GRAVITY * dt; this.y += this.vy * dt; this.x += this.vx * dt;
+        // فيزياء القفز
+        this.vy += GRAVITY * dt; 
+        this.y += this.vy * dt; 
+        this.x += this.vx * dt;
+
+        // إصلاح النزول تحت الأرض
         if (this.y >= 0) { this.y = 0; this.vy = 0; this.onGround = true; }
 
         if (this.x < 100) this.x = 100;
         if (this.x > 1820) this.x = 1820;
 
+        // التصادم الجسدي
         if (opponent && this.hitStun <= 0) {
             const dist = Math.abs(this.x - opponent.x); const minDist = this.width;
             if (dist < minDist) {
@@ -145,6 +195,7 @@ class Fighter {
             }
         }
 
+        // فحص الضربة
         if (this.attackTimer > 0 && !this.hasHit && opponent && opponent.hp > 0) {
             let reach = 120; let dmg = 10;
             if (this.state === 'sword') { reach = 180; dmg = 20; }
@@ -164,11 +215,15 @@ class Fighter {
                 opponent.hp = Math.max(0, opponent.hp - dmg);
                 opponent.vx = this.facing * 500; 
                 shakeTimer = 0.15;
-                hitStopTimer = 0.05; // توقف خاطف يجعل الضربة واضحة وثقيلة
+                hitStopTimer = 0.05; 
                 this.hasHit = true;
+                
+                // مؤثرات الدماء
+                spawnParticles(oppHitX, opponent.y + 100, '#ff0000', 15);
             }
         }
 
+        // تحديث الحالة
         if (this.hp <= 0) {
             this.state = 'death';
         } else if (this.attackTimer <= 0) {
@@ -177,6 +232,7 @@ class Fighter {
             else this.state = 'idle';
         }
 
+        // الرسوم المتحركة
         this.animTimer += dt;
         const animSpeed = this.state === 'run' ? 0.1 : 0.15;
         if (this.animTimer > animSpeed) {
@@ -215,14 +271,12 @@ class Fighter {
             ctx.fillStyle = 'rgba(0,0,0,0.3)';
             ctx.beginPath(); ctx.ellipse(0, this.y * scale() + 8, 60, 15, 0, 0, Math.PI*2); ctx.fill();
             
-            // فلتر الألوان: إذا كان خصماً، نغير ألوانه لتبدو حمراء (بدون مربعات)
+            // تغيير لون الخصم فقط (فلتر ألوان قوي)
             if (this.isEnemy) {
-                ctx.filter = 'sepia(1) hue-rotate(-50deg) saturate(3)'; 
+                ctx.filter = 'drop-shadow(0 0 0 red) sepia(1) hue-rotate(-50deg) saturate(5) contrast(1.5)';
             }
 
             ctx.drawImage(imgToDraw, -120, -180, 240, 240);
-            
-            // إعادة الفلتر للوضع الطبيعي
             ctx.filter = 'none'; 
         }
         ctx.restore();
@@ -248,18 +302,11 @@ function drawUI(ctx, p1, p2) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(p2X, y, barWidth, barHeight); 
     ctx.fillStyle = '#ff6b00'; ctx.fillRect(p2X + barWidth * (1 - p2.hp/p2.maxHp), y, barWidth * (p2.hp/p2.maxHp), barHeight); 
     ctx.strokeStyle = '#fff'; ctx.strokeRect(p2X, y, barWidth, barHeight);
-
-    if (p1.hp === 0 || p2.hp === 0) {
-        ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(0, canvas.height/2 - 100, canvas.width, 200);
-        ctx.fillStyle = '#ff0000'; ctx.font = 'bold 120px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('K.O!', canvas.width/2, canvas.height/2);
-    }
 }
 
 const p1 = new Fighter(600, 1, false);
-const p2 = new Fighter(1320, -1, true); // كخصم
+const p2 = new Fighter(1320, -1, true); 
 
-// عقل الخصم (AI Logic)
 let aiTimer = 0;
 const aiInput = { left: false, right: false, jump: false, punch: false, kick: false, shoot: false };
 
@@ -296,12 +343,13 @@ function updateAI(dt) {
 let lastTime = performance.now(); let accumulator = 0; const FIXED_DT = 1 / 120; let fpsTimer = 0; let frameCount = 0;
 
 function gameLoop(now) {
+    if(isGameOver) return;
+    
     requestAnimationFrame(gameLoop); 
     let dt = (now - lastTime) / 1000; lastTime = now; if (dt > 0.25) dt = 0.25; 
     
     if (hitStopTimer > 0) {
         hitStopTimer -= dt;
-        // رسم فقط دون تحديث الفيزياء لجعل الضربة تبدو ثقيلة
         renderGame();
         return;
     }
@@ -311,11 +359,19 @@ function gameLoop(now) {
         p1.update(FIXED_DT, inputs.p1, p2); 
         updateAI(FIXED_DT);
         p2.update(FIXED_DT, aiInput, p1); 
+        updateParticles(FIXED_DT);
         accumulator -= FIXED_DT; 
     }
 
     if (shakeTimer > 0) shakeTimer -= dt;
+    
     renderGame();
+
+    // التحقق من انتهاء اللعبة
+    if (p1.hp <= 0 || p2.hp <= 0) {
+        isGameOver = true;
+        gameOverScreen.style.display = 'flex';
+    }
 
     fpsTimer += dt; frameCount++; 
     if (fpsTimer >= 0.5) { fpsEl.textContent = 'FPS: ' + Math.round(frameCount / fpsTimer); fpsTimer = 0; frameCount = 0; }
@@ -325,9 +381,24 @@ function renderGame() {
     let sx = 0, sy = 0;
     if (shakeTimer > 0) { sx = (Math.random() - 0.5) * 20; sy = (Math.random() - 0.5) * 20; }
     ctx.save(); ctx.translate(sx, sy);
-    drawBackground(ctx); p1.render(ctx); p2.render(ctx); drawUI(ctx, p1, p2);
+    drawBackground(ctx); 
+    p1.render(ctx); 
+    p2.render(ctx); 
+    drawParticles(ctx); // رسم المؤثرات
+    drawUI(ctx, p1, p2);
     ctx.restore();
 }
+
+// إعادة اللعب
+document.getElementById('btn-restart').addEventListener('click', () => {
+    p1.hp = 100; p1.x = 600; p1.y = 0; p1.state = 'idle';
+    p2.hp = 100; p2.x = 1320; p2.y = 0; p2.state = 'idle';
+    particles.length = 0;
+    isGameOver = false;
+    gameOverScreen.style.display = 'none';
+    lastTime = performance.now();
+    requestAnimationFrame(gameLoop);
+});
 
 function setupTouch() {
     const zone = document.getElementById('joy-p1'); const knob = zone.querySelector('.joystick-knob');
