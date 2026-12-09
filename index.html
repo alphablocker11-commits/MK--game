@@ -12,12 +12,14 @@
     #fps { position: fixed; top: 15px; left: 15px; color: #0f0; font-family: monospace; background: rgba(0,0,0,0.6); padding: 5px 10px; border-radius: 5px; z-index: 10; }
 
     .controls-layer { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 20; }
-    #controls-p1 { position: absolute; bottom: 5vh; left: 5vw; pointer-events: auto; display: flex; align-items: flex-end; gap: 20px; }
+    
+    /* إصلاح أماكن الأزرار: عصا التحكم يسار، الأزرار يمين */
+    #controls-p1 { position: absolute; bottom: 5vh; left: 5vw; pointer-events: auto; display: flex; align-items: center; }
     
     .joystick-zone { width: 140px; height: 140px; background: rgba(255,255,255,0.1); border: 3px solid rgba(255,255,255,0.4); border-radius: 50%; display: flex; justify-content: center; align-items: center; }
     .joystick-knob { width: 60px; height: 60px; background: rgba(255,255,255,0.6); border-radius: 50%; box-shadow: 0 0 10px rgba(0,0,0,0.5); }
 
-    .action-buttons { display: flex; gap: 15px; pointer-events: auto; flex-wrap: wrap; justify-content: flex-end; max-width: 300px; }
+    .action-buttons { position: absolute; bottom: 5vh; right: 5vw; pointer-events: auto; display: flex; gap: 15px; flex-wrap: wrap; justify-content: flex-end; max-width: 300px; }
     .action-btn { width: 75px; height: 75px; border-radius: 50%; background: rgba(0,0,0,0.6); border: 3px solid #fff; display: flex; justify-content: center; align-items: center; color: #fff; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0,0,0,0.5); transition: transform 0.1s; }
     .action-btn:active { transform: scale(0.9); background: rgba(255,255,255,0.3); }
     .action-btn.punch { border-color: #ffd166; color: #ffd166; }
@@ -30,15 +32,17 @@
 <div id="fps">FPS: --</div>
 
 <div class="controls-layer">
+    <!-- عصا التحكم في اليسار -->
     <div id="controls-p1">
         <div class="joystick-zone" id="joy-p1">
             <div class="joystick-knob"></div>
         </div>
-        <div class="action-buttons">
-            <div class="action-btn punch" id="btn-punch">رمي</div>
-            <div class="action-btn kick" id="btn-kick">سيف</div>
-            <div class="action-btn shoot" id="btn-shoot">سحر</div>
-        </div>
+    </div>
+    <!-- أزرار الهجوم في اليمين -->
+    <div class="action-buttons">
+        <div class="action-btn punch" id="btn-punch">رمي</div>
+        <div class="action-btn kick" id="btn-kick">سيف</div>
+        <div class="action-btn shoot" id="btn-shoot">سحر</div>
     </div>
 </div>
 
@@ -64,9 +68,7 @@ function scale() { return canvas.height / VIRTUAL_HEIGHT; }
 let shakeTimer = 0;
 const inputs = { p1: { left: false, right: false, jump: false, punch: false, kick: false, shoot: false } };
 
-// ============================================
-// تحميل الصور (بالأسماء الدقيقة)
-// ============================================
+// تحميل الصور
 const sprites = { idle: [], run: [], sword: [], throw: [], jump: [], death: [], shoot: [], jumpShoot: [] };
 
 function loadSprites(prefix, count, targetArray) {
@@ -84,12 +86,9 @@ loadSprites('swordNJ', 9, sprites.sword);
 loadSprites('NEWNJTHROW', 8, sprites.throw);            
 loadSprites('JUmpingninja', 9, sprites.jump);           
 loadSprites('deadnj', 9, sprites.death);                
-loadSprites('newnjshoot', 5, sprites.shoot);            // حركة السحر
-loadSprites('NJJUMPSHOOT', 2, sprites.jumpShoot);       // سحر في الهواء
+loadSprites('newnjshoot', 5, sprites.shoot);            
+loadSprites('NJJUMPSHOOT', 2, sprites.jumpShoot);       
 
-// ============================================
-// كلاس المقاتل
-// ============================================
 class Fighter {
     constructor(x, facing) {
         this.x = x; this.y = 0; this.vx = 0; this.vy = 0;
@@ -126,7 +125,6 @@ class Fighter {
         if (this.x < 100) this.x = 100;
         if (this.x > 1820) this.x = 1820;
 
-        // التصادم الجسدي
         if (opponent && this.hitStun <= 0) {
             const dist = Math.abs(this.x - opponent.x); const minDist = this.width;
             if (dist < minDist) {
@@ -136,18 +134,14 @@ class Fighter {
             }
         }
 
-        // فحص الإصابة
         if (this.attackTimer > 0 && !this.hasHit && opponent && opponent.hp > 0) {
-            let reach = 120; 
-            let dmg = 10;
-            
+            let reach = 120; let dmg = 10;
             if (this.state === 'sword') { reach = 180; dmg = 20; }
-            if (this.state === 'shoot') { reach = 400; dmg = 15; } // السحر يصل لمسافة بعيدة
+            if (this.state === 'shoot') { reach = 400; dmg = 15; }
 
             const hitX = this.x + (this.facing * reach);
             const oppHitX = opponent.x;
             
-            // إذا كانت الضربة سحرية، تضرب من مسافة
             if (this.state === 'shoot') {
                 if ((this.facing === 1 && oppHitX > this.x && oppHitX < hitX) || (this.facing === -1 && oppHitX < this.x && oppHitX > hitX)) {
                     opponent.hp = Math.max(0, opponent.hp - dmg);
@@ -165,7 +159,6 @@ class Fighter {
             }
         }
 
-        // تحديث الحالة
         if (this.hp <= 0) {
             this.state = 'death';
         } else if (this.attackTimer <= 0) {
@@ -174,7 +167,6 @@ class Fighter {
             else this.state = 'idle';
         }
 
-        // تحديث إطارات الرسوم المتحركة
         this.animTimer += dt;
         const animSpeed = this.state === 'run' ? 0.1 : 0.15;
         if (this.animTimer > animSpeed) {
@@ -212,16 +204,14 @@ class Fighter {
         if (imgToDraw && imgToDraw.complete) {
             ctx.fillStyle = 'rgba(0,0,0,0.3)';
             ctx.beginPath(); ctx.ellipse(0, this.y * scale() + 8, 60, 15, 0, 0, Math.PI*2); ctx.fill();
-            // رسم الصورة (نعدل الأبعاد لتناسب اللعبة)
-            ctx.drawImage(imgToDraw, -120, -220, 240, 240);
+            
+            // تم تعديل الإحداثيات هنا لتنزل الشخصية على الأرض
+            ctx.drawImage(imgToDraw, -120, -180, 240, 240);
         }
         ctx.restore();
     }
 }
 
-// ============================================
-// رسم الخلفية والواجهة
-// ============================================
 function drawBackground(ctx) {
     const W = canvas.width; const H = canvas.height; const groundY = GROUND_Y();
     const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY); 
@@ -271,7 +261,6 @@ function gameLoop(now) {
     if (fpsTimer >= 0.5) { fpsEl.textContent = 'FPS: ' + Math.round(frameCount / fpsTimer); fpsTimer = 0; frameCount = 0; }
 }
 
-// إعداد اللمس
 function setupTouch() {
     const zone = document.getElementById('joy-p1'); const knob = zone.querySelector('.joystick-knob');
     let active = false; let center = { x: 0, y: 0 }; const maxDist = 40;
