@@ -18,14 +18,41 @@ const VIRTUAL_HEIGHT = 1080;
 function scale() { return canvas.height / VIRTUAL_HEIGHT; }
 
 // ============================================
-// نظام المدخلات (Inputs)
+// إعدادات اللعبة العامة (PvP أو PvC)
+// ============================================
+let currentGameMode = localStorage.getItem('mk_game_mode') || 'pvc'; // الافتراضي ضد الكمبيوتر
+const gameModeSelect = document.getElementById('game-mode');
+const p2Controls = document.getElementById('controls-p2');
+const p2SizeRow = document.getElementById('size-p2-row');
+
+gameModeSelect.value = currentGameMode;
+
+function updateGameModeUI() {
+  if (currentGameMode === 'pvc') {
+    p2Controls.style.display = 'none'; // إخفاء أزرار اللاعب الثاني
+    p2SizeRow.style.display = 'none';
+  } else {
+    p2Controls.style.display = 'block';
+    p2SizeRow.style.display = 'flex';
+  }
+}
+updateGameModeUI();
+
+gameModeSelect.addEventListener('change', (e) => {
+  currentGameMode = e.target.value;
+  localStorage.setItem('mk_game_mode', currentGameMode);
+  updateGameModeUI();
+});
+
+// ============================================
+// نظام المدخلات
 // ============================================
 const inputs = {
   p1: { left: false, right: false, jump: false, punch: false, kick: false, block: false },
   p2: { left: false, right: false, jump: false, punch: false, kick: false, block: false }
 };
 
-// --- نظام التخصيص (Customization) ---
+// --- التخصيص (Customization) ---
 let isEditing = false;
 const savedLayout = JSON.parse(localStorage.getItem('mk_layout')) || {
   p1: { scale: 100, joyPos: {x: 0, y: 0}, btnPos: {x: 0, y: 0} },
@@ -36,63 +63,45 @@ function applyLayout() {
   ['p1', 'p2'].forEach(p => {
     const joy = document.querySelector(`#controls-${p} .joystick-container`) || document.querySelector(`#controls-${p} .dpad`);
     const btns = document.querySelector(`#controls-${p} .action-buttons`);
-    
-    if (joy && savedLayout[p].joyPos) {
-      joy.style.transform = `translate(${savedLayout[p].joyPos.x}px, ${savedLayout[p].joyPos.y}px) scale(${savedLayout[p].scale / 100})`;
-    }
-    if (btns && savedLayout[p].btnPos) {
-      btns.style.transform = `translate(${savedLayout[p].btnPos.x}px, ${savedLayout[p].btnPos.y}px) scale(${savedLayout[p].scale / 100})`;
-    }
+    if (joy && savedLayout[p].joyPos) joy.style.transform = `translate(${savedLayout[p].joyPos.x}px, ${savedLayout[p].joyPos.y}px) scale(${savedLayout[p].scale / 100})`;
+    if (btns && savedLayout[p].btnPos) btns.style.transform = `translate(${savedLayout[p].btnPos.x}px, ${savedLayout[p].btnPos.y}px) scale(${savedLayout[p].scale / 100})`;
     document.getElementById(`size-val-${p}`).textContent = savedLayout[p].scale + '%';
   });
 }
 
-// دالة السحب (Drag)
 function makeDraggable(el, playerKey, type) {
   let startX, startY, initialX, initialY;
-  
   el.addEventListener('touchstart', (e) => {
     if (!isEditing) return;
-    e.preventDefault();
-    const touch = e.touches[0];
+    e.preventDefault(); const touch = e.touches[0];
     startX = touch.clientX; startY = touch.clientY;
-    initialX = savedLayout[playerKey][type].x;
-    initialY = savedLayout[playerKey][type].y;
+    initialX = savedLayout[playerKey][type].x; initialY = savedLayout[playerKey][type].y;
   }, {passive: false});
 
   window.addEventListener('touchmove', (e) => {
     if (!isEditing || !startX) return;
-    e.preventDefault();
-    const touch = e.touches[0];
-    const dx = touch.clientX - startX;
-    const dy = touch.clientY - startY;
-    
-    savedLayout[playerKey][type].x = initialX + dx;
-    savedLayout[playerKey][type].y = initialY + dy;
-    
+    e.preventDefault(); const touch = e.touches[0];
+    savedLayout[playerKey][type].x = initialX + (touch.clientX - startX);
+    savedLayout[playerKey][type].y = initialY + (touch.clientY - startY);
     applyLayout();
   }, {passive: false});
 
   window.addEventListener('touchend', () => {
-    startX = null;
-    if (isEditing) localStorage.setItem('mk_layout', JSON.stringify(savedLayout));
+    startX = null; if (isEditing) localStorage.setItem('mk_layout', JSON.stringify(savedLayout));
   });
 }
 
-// إعداد السحب للاعبين
 makeDraggable(document.querySelector('#controls-p1 .joystick-container'), 'p1', 'joyPos');
 makeDraggable(document.querySelector('#controls-p1 .action-buttons'), 'p1', 'btnPos');
 makeDraggable(document.querySelector('#controls-p2 .joystick-container'), 'p2', 'joyPos');
 makeDraggable(document.querySelector('#controls-p2 .action-buttons'), 'p2', 'btnPos');
-applyLayout(); // تطبيق الحفظ عند البداية
+applyLayout();
 
-// --- إعدادات عصا التحكم ---
 function setupJoystick(containerId, playerKey) {
   const container = document.getElementById(containerId);
   if (!container) return;
   const stick = container.querySelector('.joystick-stick');
-  let active = false; let center = { x: 0, y: 0 };
-  const maxDist = container.clientWidth * 0.3;
+  let active = false; let center = { x: 0, y: 0 }; const maxDist = container.clientWidth * 0.3;
 
   function updatePosition(e) {
     if (!active || isEditing) return;
@@ -106,17 +115,11 @@ function setupJoystick(containerId, playerKey) {
     inputs[playerKey].right = Math.cos(angle) * moveDist > threshold;
     inputs[playerKey].jump = Math.sin(angle) * moveDist < -threshold;
   }
-  
   container.addEventListener('touchstart', (e) => { 
-    if(isEditing) return;
-    e.preventDefault(); active = true; const r = container.getBoundingClientRect(); center = { x: r.left + r.width/2, y: r.top + r.height/2 }; updatePosition(e); 
+    if(isEditing) return; e.preventDefault(); active = true; const r = container.getBoundingClientRect(); center = { x: r.left + r.width/2, y: r.top + r.height/2 }; updatePosition(e); 
   }, {passive: false});
-  
   window.addEventListener('touchmove', (e) => { if(active) { e.preventDefault(); updatePosition(e); } }, {passive: false});
-  
-  window.addEventListener('touchend', () => { 
-    active = false; stick.style.transform = `translate(0px, 0px)`; inputs[playerKey].left = inputs[playerKey].right = inputs[playerKey].jump = false; 
-  });
+  window.addEventListener('touchend', () => { active = false; stick.style.transform = `translate(0px, 0px)`; inputs[playerKey].left = inputs[playerKey].right = inputs[playerKey].jump = false; });
 }
 
 function setupActionButtons(playerKey) {
@@ -126,9 +129,7 @@ function setupActionButtons(playerKey) {
     btn.addEventListener('touchstart', (e) => { if(isEditing) return; e.preventDefault(); inputs[playerKey][key] = true; btn.classList.add('active'); }, {passive: false});
     btn.addEventListener('touchend', (e) => { if(isEditing) return; e.preventDefault(); inputs[playerKey][key] = false; btn.classList.remove('active'); });
   };
-  bind(`btn-punch-${playerKey}`, 'punch');
-  bind(`btn-kick-${playerKey}`, 'kick');
-  bind(`btn-block-${playerKey}`, 'block');
+  bind(`btn-punch-${playerKey}`, 'punch'); bind(`btn-kick-${playerKey}`, 'kick'); bind(`btn-block-${playerKey}`, 'block');
 }
 
 setupJoystick('joystick-p1', 'p1'); setupJoystick('joystick-p2', 'p2');
@@ -137,33 +138,25 @@ setupActionButtons('p1'); setupActionButtons('p2');
 // --- قائمة الإعدادات ---
 const settingsMenu = document.getElementById('settings-menu');
 document.getElementById('settings-btn').addEventListener('click', () => { 
-  settingsMenu.classList.add('active'); 
-  document.body.classList.add('editing-mode'); // تفعيل وضع التخصيص
-  isEditing = true;
+  settingsMenu.classList.add('active'); document.body.classList.add('editing-mode'); isEditing = true;
 });
-
 document.getElementById('close-settings').addEventListener('click', () => { 
-  settingsMenu.classList.remove('active'); 
-  document.body.classList.remove('editing-mode'); // إيقاف وضع التخصيص
-  isEditing = false;
-  localStorage.setItem('mk_layout', JSON.stringify(savedLayout));
+  settingsMenu.classList.remove('active'); document.body.classList.remove('editing-mode'); isEditing = false; localStorage.setItem('mk_layout', JSON.stringify(savedLayout));
 });
 
-// أزرار التكبير والتصغير
 document.querySelectorAll('.size-btn').forEach(btn => {
   btn.addEventListener('click', () => {
-    const target = btn.dataset.target;
-    const action = btn.dataset.action;
+    const target = btn.dataset.target; const action = btn.dataset.action;
     if (action === 'plus') savedLayout[target].scale = Math.min(savedLayout[target].scale + 10, 200);
     else savedLayout[target].scale = Math.max(savedLayout[target].scale - 10, 50);
-    
     document.getElementById(`size-val-${target}`).textContent = savedLayout[target].scale + '%';
-    applyLayout();
-    localStorage.setItem('mk_layout', JSON.stringify(savedLayout));
+    applyLayout(); localStorage.setItem('mk_layout', JSON.stringify(savedLayout));
   });
 });
 
-// --- كلاس المقاتل (كما هو) ---
+// ============================================
+// كلاس المقاتل
+// ============================================
 class Fighter {
   constructor(x, facing = 1, colors = null) {
     this.x = x; this.y = 0; this.vx = 0; this.vy = 0;
@@ -255,14 +248,61 @@ function drawUI(ctx, p1, p2) {
 
 const p1 = new Fighter(600, 1, null);
 const p2 = new Fighter(1320, -1, { skin: '#ffd7b5', hair: '#1d3557', hairTip: '#00d2ff', outfit: '#00d2ff', outfit2: '#0a192f', accent: '#ffd166', outline: '#1a0a2e' });
+
+// ============================================
+// عقل الكمبيوتر (AI Logic)
+// ============================================
+let aiTimer = 0;
+const aiInput = { left: false, right: false, jump: false, punch: false, kick: false, block: false };
+
+function updateAI(dt) {
+  if (currentGameMode !== 'pvc') return;
+
+  aiTimer -= dt;
+  
+  // إعادة تعيين المدخلات
+  aiInput.left = false; aiInput.right = false; aiInput.jump = false; aiInput.punch = false; aiInput.kick = false; aiInput.block = false;
+
+  const dist = Math.abs(p1.x - p2.x);
+  
+  if (aiTimer <= 0) {
+    // اتخاذ قرار جديد
+    if (dist > 250) {
+      // اقترب من اللاعب
+      if (p1.x < p2.x) aiInput.left = true;
+      else aiInput.right = true;
+      aiTimer = 0.2;
+    } else {
+      // هجوم
+      const action = Math.random();
+      if (action < 0.4) aiInput.punch = true;
+      else if (action < 0.7) aiInput.kick = true;
+      else if (action < 0.85) aiInput.block = true;
+      else aiInput.jump = true;
+      
+      aiTimer = 0.4 + Math.random() * 0.3; // تأخير عشوائي
+    }
+  }
+}
+
 let lastTime = performance.now(); let accumulator = 0; const FIXED_DT = 1 / 120; let fpsTimer = 0; let frameCount = 0;
 
 function gameLoop(now) {
   requestAnimationFrame(gameLoop); let dt = (now - lastTime) / 1000; lastTime = now; if (dt > 0.25) dt = 0.25; accumulator += dt;
-  while (accumulator >= FIXED_DT) { if(!isEditing) update(FIXED_DT); accumulator -= FIXED_DT; } // إيقاف اللعبة مؤقتاً أثناء التعديل
+  while (accumulator >= FIXED_DT) { if(!isEditing) update(FIXED_DT); accumulator -= FIXED_DT; }
   render(); fpsTimer += dt; frameCount++; if (fpsTimer >= 0.5) { fpsEl.textContent = 'FPS: ' + Math.round(frameCount / fpsTimer); fpsTimer = 0; frameCount = 0; }
 }
 
-function update(dt) { p1.update(dt, inputs.p1, p2); p2.update(dt, inputs.p2, p1); }
+function update(dt) { 
+  p1.update(dt, inputs.p1, p2); 
+  
+  if (currentGameMode === 'pvc') {
+    updateAI(dt);
+    p2.update(dt, aiInput, p1);
+  } else {
+    p2.update(dt, inputs.p2, p1);
+  }
+}
+
 function render() { drawBackground(ctx); p1.render(ctx); p2.render(ctx); drawUI(ctx, p1, p2); }
 requestAnimationFrame(gameLoop);
