@@ -1,104 +1,98 @@
 // ============================================
-// MK Anime Fighter - المرحلة 1
-// حلقة 120Hz + شخصية كرتونية + فيزياء
+// MK Anime Fighter - المرحلة 2
+// لاعبين + شريط صحة + تحكم مزدوج
 // ============================================
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d', { alpha: false });
 const fpsEl = document.getElementById('fps');
 
-// --- إعداد الدقة مع دعم Retina و 120Hz ---
 let DPR = Math.min(window.devicePixelRatio || 1, 2);
-
 function resize() {
   canvas.width = Math.floor(window.innerWidth * DPR);
   canvas.height = Math.floor(window.innerHeight * DPR);
   canvas.style.width = window.innerWidth + 'px';
   canvas.style.height = window.innerHeight + 'px';
-  ctx.imageSmoothingEnabled = true;
 }
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 100));
 resize();
 
-// --- أرضية اللعبة (Y ثابت) ---
 const GROUND_Y = () => canvas.height * 0.78;
-
-// --- الأبعاد المنطقية للعبة (مقياس ثابت) ---
-const VIRTUAL_HEIGHT = 1080; // نرسم كأن الشاشة 1080 طولاً
-
-function scale() {
-  return canvas.height / VIRTUAL_HEIGHT;
-}
+const VIRTUAL_HEIGHT = 1080;
+function scale() { return canvas.height / VIRTUAL_HEIGHT; }
 
 // ============================================
-// الشخصية الكرتونية (Anime Fighter)
+// كلاس المقاتل
 // ============================================
 class Fighter {
-  constructor(x, facing = 1, colors = null) {
-    this.x = x;            // موضع أفقي
-    this.y = 0;            // ارتفاع عن الأرض
+  constructor(x, facing = 1, colors = null, isPlayer2 = false) {
+    this.x = x;
+    this.y = 0;
     this.vx = 0;
     this.vy = 0;
-
-    this.facing = facing;  // 1 = يمين, -1 = يسار
+    this.facing = facing;
     this.onGround = true;
     this.hp = 100;
+    this.maxHp = 100;
+    this.w = 90;
+    this.h = 260;
+    this.isPlayer2 = isPlayer2;
 
-    this.w = 90;           // عرض الشخصية (منطقي)
-    this.h = 260;          // طول الشخصية (منطقي)
-
-    // ألوان كرتونية أنمية
     this.colors = colors || {
       skin:    '#ffd7b5',
       hair:    '#2b1a4a',
       hairTip: '#7a4dff',
-      outfit:  '#e63946',
+      outfit:  '#e63946', // أحمر
       outfit2: '#1d3557',
       accent:  '#ffd166',
       outline: '#1a0a2e'
     };
 
-    // حالة الحركة
-    this.state = 'idle';   // idle, walk, jump, attack, block
-    this.animTime = 0;     // لتلويح الأطراف
+    this.state = 'idle';
+    this.animTime = 0;
     this.walkPhase = 0;
   }
 
-  update(dt, input) {
-    const SPEED = 520;       // سرعة المشي (وحدات/ثانية)
-    const JUMP_V = -1150;    // قوة القفز
-    const GRAVITY = 2800;    // الجاذبية
+  update(dt, input, opponent) {
+    const SPEED = 520;
+    const JUMP_V = -1150;
+    const GRAVITY = 2800;
 
-    // حركة أفقية
-    if (input.left)  { this.vx = -SPEED; this.facing = -1; }
-    else if (input.right) { this.vx = SPEED;  this.facing = 1; }
+    // التحكم بالحركة
+    if (input.left)  { this.vx = -SPEED; }
+    else if (input.right) { this.vx = SPEED; }
     else { this.vx = 0; }
 
-    // قفز
+    // القفز
     if (input.jump && this.onGround) {
       this.vy = JUMP_V;
       this.onGround = false;
     }
 
-    // فيزياء
+    // الفيزياء
     this.vy += GRAVITY * dt;
     this.y += this.vy * dt;
     this.x += this.vx * dt;
 
-    // تصادم مع الأرض
+    // اصطدام بالأرض
     if (this.y >= 0) {
       this.y = 0;
       this.vy = 0;
       this.onGround = true;
     }
 
-    // حدود الشاشة
+    // حدود اللعبة
     const margin = 100;
+    const arenaWidth = 1920;
     if (this.x < margin) this.x = margin;
-    if (this.x > 1920 - margin) this.x = 1920 - margin;
+    if (this.x > arenaWidth - margin) this.x = arenaWidth - margin;
 
-    // تحديث الحالة والرسوم
+    // التوجه نحو الخصم تلقائياً
+    if (opponent) {
+      this.facing = (opponent.x > this.x) ? 1 : -1;
+    }
+
     if (!this.onGround) this.state = 'jump';
     else if (this.vx !== 0) this.state = 'walk';
     else this.state = 'idle';
@@ -107,7 +101,6 @@ class Fighter {
     this.walkPhase += dt * (this.state === 'walk' ? 10 : 3);
   }
 
-  // ============ الرسم الكرتوني الأنمي ============
   render(ctx) {
     const s = scale();
     const cx = this.x * s;
@@ -116,30 +109,30 @@ class Fighter {
 
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.scale(this.facing * s, s); // قلب حسب الاتجاه
+    ctx.scale(this.facing * s, s);
 
     const breathe = Math.sin(this.animTime * 3) * 3;
     const walkSwing = this.state === 'walk' ? Math.sin(this.walkPhase) : 0;
     const crouch = this.state === 'jump' ? -20 : 0;
 
-    // ------ ظل ------
+    // ظل
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
     ctx.beginPath();
-    ctx.ellipse(0, this.y * scale() * 0 + 8, 55 - Math.min(this.y/20, 30), 12, 0, 0, Math.PI*2);
+    ctx.ellipse(0, this.y * scale() + 8, 55 - Math.min(this.y/20, 30), 12, 0, 0, Math.PI*2);
     ctx.fill();
 
-    // ------ الساقان ------
+    // الساقان
     this.drawLeg(ctx, -18, walkSwing * 25 + crouch, this.colors);
     this.drawLeg(ctx,  18, -walkSwing * 25 + crouch, this.colors);
 
-    // ------ الجسم ------
+    // الجسم
     this.drawBody(ctx, breathe, this.colors);
 
-    // ------ الذراعان ------
+    // الذراعان
     this.drawArm(ctx, -38, -walkSwing * 20, this.colors);
     this.drawArm(ctx,  38,  walkSwing * 20, this.colors);
 
-    // ------ الرأس ------
+    // الرأس
     this.drawHead(ctx, breathe, this.colors);
 
     ctx.restore();
@@ -149,24 +142,18 @@ class Fighter {
     ctx.save();
     ctx.translate(xOff, -110);
     ctx.rotate(angle * Math.PI / 180);
-    // فخذ
     roundedRect(ctx, -14, 0, 28, 70, 14, c.outfit2, c.outline);
-    // سمانة
     roundedRect(ctx, -12, 60, 24, 55, 12, c.outfit2, c.outline);
-    // حذاء
     roundedRect(ctx, -18, 105, 36, 22, 10, c.outfit, c.outline);
     ctx.restore();
   }
 
   drawBody(ctx, breathe, c) {
-    // الجذع
     ctx.save();
     ctx.translate(0, -110 + breathe);
     roundedRect(ctx, -42, -80, 84, 110, 26, c.outfit, c.outline);
-    // خط الحزام
     ctx.fillStyle = c.accent;
     ctx.fillRect(-40, -10, 80, 14);
-    // شارة/زخرفة
     ctx.fillStyle = c.accent;
     ctx.beginPath();
     ctx.arc(0, -50, 10, 0, Math.PI*2);
@@ -181,11 +168,8 @@ class Fighter {
     ctx.save();
     ctx.translate(xOff, -180);
     ctx.rotate(angle * Math.PI / 180);
-    // عضد
     roundedRect(ctx, -12, 0, 24, 60, 12, c.skin, c.outline);
-    // ساعد
     roundedRect(ctx, -10, 55, 20, 55, 10, c.skin, c.outline);
-    // قبضة
     ctx.fillStyle = c.skin;
     ctx.beginPath();
     ctx.arc(0, 118, 16, 0, Math.PI*2);
@@ -199,11 +183,8 @@ class Fighter {
   drawHead(ctx, breathe, c) {
     ctx.save();
     ctx.translate(0, -215 + breathe);
-
-    // الرقبة
     roundedRect(ctx, -14, 10, 28, 30, 10, c.skin, c.outline);
 
-    // الوجه
     ctx.fillStyle = c.skin;
     ctx.beginPath();
     ctx.ellipse(0, 0, 46, 52, 0, 0, Math.PI*2);
@@ -212,7 +193,6 @@ class Fighter {
     ctx.lineWidth = 5;
     ctx.stroke();
 
-    // الشعر الكرتوني (طبقات)
     ctx.fillStyle = c.hair;
     ctx.beginPath();
     ctx.moveTo(-50, -10);
@@ -226,7 +206,6 @@ class Fighter {
     ctx.lineWidth = 4;
     ctx.stroke();
 
-    // خصلات شعر ملونة (أنمي)
     ctx.fillStyle = c.hairTip;
     ctx.beginPath();
     ctx.moveTo(-45, -55);
@@ -234,11 +213,9 @@ class Fighter {
     ctx.quadraticCurveTo(-25, -55, -45, -55);
     ctx.fill();
 
-    // العينان (كبيرة، أنمي)
     this.drawEye(ctx, 18, -5, 14, 20, c);
     this.drawEye(ctx, -14, -5, 14, 20, c);
 
-    // الفم
     ctx.strokeStyle = c.outline;
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -250,7 +227,6 @@ class Fighter {
   }
 
   drawEye(ctx, x, y, w, h, c) {
-    // بياض العين
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.ellipse(x, y, w, h, 0, 0, Math.PI*2);
@@ -259,19 +235,16 @@ class Fighter {
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    // قزحية (بنفسجي أنمي)
     ctx.fillStyle = '#7a4dff';
     ctx.beginPath();
     ctx.arc(x + 2, y + 2, 8, 0, Math.PI*2);
     ctx.fill();
 
-    // بؤبؤ
     ctx.fillStyle = '#1a0a2e';
     ctx.beginPath();
     ctx.arc(x + 2, y + 2, 4, 0, Math.PI*2);
     ctx.fill();
 
-    // لمعة العين (مهمة للأنمي)
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(x - 2, y - 4, 3, 0, Math.PI*2);
@@ -279,7 +252,6 @@ class Fighter {
   }
 }
 
-// --- أداة رسم مستطيل بزوايا دائرية + خطوط كرتونية ---
 function roundedRect(ctx, x, y, w, h, r, fill, outline) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -302,40 +274,35 @@ function roundedRect(ctx, x, y, w, h, r, fill, outline) {
 }
 
 // ============================================
-// خلفية كرتونية أنمية (سماء + جبال + أرضية)
+// الخلفية
 // ============================================
 function drawBackground(ctx) {
   const W = canvas.width;
   const H = canvas.height;
   const groundY = GROUND_Y();
 
-  // ----- السماء المتدرجة (غروب أنمي) -----
   const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
-  skyGrad.addColorStop(0,    '#2a1a5e');  // بنفسجي غامق
-  skyGrad.addColorStop(0.4,  '#7a4dff');  // بنفسجي
-  skyGrad.addColorStop(0.7,  '#ff6ba8');  // وردي
-  skyGrad.addColorStop(1,    '#ffb26b');  // برتقالي
+  skyGrad.addColorStop(0,    '#2a1a5e');
+  skyGrad.addColorStop(0.4,  '#7a4dff');
+  skyGrad.addColorStop(0.7,  '#ff6ba8');
+  skyGrad.addColorStop(1,    '#ffb26b');
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, W, groundY);
 
-  // ----- الشمس -----
   ctx.fillStyle = '#ffe5a0';
   ctx.beginPath();
   ctx.arc(W * 0.72, groundY * 0.55, W * 0.08, 0, Math.PI * 2);
   ctx.fill();
 
-  // ----- جبال بعيدة (طبقتان) -----
   drawMountains(ctx, groundY, H * 0.35, '#5a3a8a', 0.35);
   drawMountains(ctx, groundY, H * 0.22, '#3a2060', 0.55);
 
-  // ----- الأرضية -----
   const groundGrad = ctx.createLinearGradient(0, groundY, 0, H);
   groundGrad.addColorStop(0, '#4a2a6e');
   groundGrad.addColorStop(1, '#1a0a2e');
   ctx.fillStyle = groundGrad;
   ctx.fillRect(0, groundY, W, H - groundY);
 
-  // خط الأرض الكرتوني
   ctx.strokeStyle = '#ffd166';
   ctx.lineWidth = 5;
   ctx.beginPath();
@@ -361,41 +328,73 @@ function drawMountains(ctx, baseY, peakHeight, color, roughness) {
 }
 
 // ============================================
-// المدخلات
+// واجهة المستخدم (أشرطة الصحة)
 // ============================================
-const input = { left: false, right: false, jump: false };
+function drawUI(ctx, p1, p2) {
+  const W = canvas.width;
+  const barWidth = W * 0.35;
+  const barHeight = W * 0.025;
+  const padding = W * 0.04;
+  const y = W * 0.04;
 
-window.addEventListener('keydown', e => {
-  if (e.code === 'ArrowLeft'  || e.code === 'KeyA') input.left = true;
-  if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = true;
-  if (e.code === 'ArrowUp'    || e.code === 'KeyW' || e.code === 'Space') input.jump = true;
-});
-window.addEventListener('keyup', e => {
-  if (e.code === 'ArrowLeft'  || e.code === 'KeyA') input.left = false;
-  if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = false;
-  if (e.code === 'ArrowUp'    || e.code === 'KeyW' || e.code === 'Space') input.jump = false;
-});
+  // شريط اللاعب 1 (يسار)
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.fillRect(padding, y, barWidth, barHeight);
+  ctx.fillStyle = '#ffd166';
+  ctx.fillRect(padding, y, barWidth * (p1.hp/p1.maxHp), barHeight);
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(padding, y, barWidth, barHeight);
+
+  // شريط اللاعب 2 (يمين)
+  const p2X = W - padding - barWidth;
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.fillRect(p2X, y, barWidth, barHeight);
+  ctx.fillStyle = '#00d2ff'; // أزرق
+  ctx.fillRect(p2X + barWidth * (1 - p2.hp/p2.maxHp), y, barWidth * (p2.hp/p2.maxHp), barHeight);
+  ctx.strokeStyle = '#fff';
+  ctx.strokeRect(p2X, y, barWidth, barHeight);
+}
 
 // ============================================
-// الحلقة الرئيسية 120Hz
+// المدخلات (لوحة المفاتيح)
 // ============================================
-const player = new Fighter(960, 1);
+const keys = {};
+window.addEventListener('keydown', e => keys[e.code] = true);
+window.addEventListener('keyup', e => keys[e.code] = false);
 
+// ============================================
+// إنشاء اللاعبين
+// ============================================
+// اللاعب الأول (يسار - أحمر)
+const p1 = new Fighter(600, 1, null, false);
+
+// اللاعب الثاني (يمين - أزرق)
+const p2Colors = {
+  skin:    '#ffd7b5',
+  hair:    '#1d3557', // شعر أزرق غامق
+  hairTip: '#00d2ff', // أزرق فاتح
+  outfit:  '#00d2ff', // بدلة زرقاء
+  outfit2: '#0a192f',
+  accent:  '#ffd166',
+  outline: '#1a0a2e'
+};
+const p2 = new Fighter(1320, -1, p2Colors, true);
+
+// ============================================
+// الحلقة الرئيسية
+// ============================================
 let lastTime = performance.now();
 let accumulator = 0;
-const FIXED_DT = 1 / 120;   // 120 هرتز تحديث
+const FIXED_DT = 1 / 120;
 const MAX_FRAME = 0.25;
-
-// عدّاد FPS
 let fpsTimer = 0;
 let frameCount = 0;
 
 function gameLoop(now) {
   requestAnimationFrame(gameLoop);
-
   let dt = (now - lastTime) / 1000;
   lastTime = now;
-
   if (dt > MAX_FRAME) dt = MAX_FRAME;
   accumulator += dt;
 
@@ -403,10 +402,8 @@ function gameLoop(now) {
     update(FIXED_DT);
     accumulator -= FIXED_DT;
   }
-
   render();
 
-  // FPS
   fpsTimer += dt;
   frameCount++;
   if (fpsTimer >= 0.5) {
@@ -418,15 +415,29 @@ function gameLoop(now) {
 }
 
 function update(dt) {
-  player.update(dt, input);
+  // تحكم اللاعب 1 (A, D, W)
+  const p1Input = {
+    left: keys['KeyA'],
+    right: keys['KeyD'],
+    jump: keys['KeyW']
+  };
+
+  // تحكم اللاعب 2 (الأسهم)
+  const p2Input = {
+    left: keys['ArrowLeft'],
+    right: keys['ArrowRight'],
+    jump: keys['ArrowUp']
+  };
+
+  p1.update(dt, p1Input, p2);
+  p2.update(dt, p2Input, p1);
 }
 
 function render() {
-  // خلفية
   drawBackground(ctx);
-
-  // الشخصية
-  player.render(ctx);
+  p1.render(ctx);
+  p2.render(ctx);
+  drawUI(ctx, p1, p2);
 }
 
 requestAnimationFrame(gameLoop);
