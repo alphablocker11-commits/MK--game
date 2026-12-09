@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Shadow Samurai - True Combat</title>
+<title>Shadow Samurai - Ultimate Combat</title>
 <style>
     * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
     body { background: #000; overflow: hidden; font-family: 'Segoe UI', Tahoma, sans-serif; touch-action: none; }
@@ -26,7 +26,6 @@
     .action-btn.kick { border-color: #ff6b6b; color: #ff6b6b; }
     .action-btn.shoot { border-color: #c77dff; color: #c77dff; }
 
-    /* شاشة النهاية */
     #game-over { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.85); display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 100; }
     #game-over h1 { color: #ff0000; font-size: 100px; text-shadow: 0 0 20px red; margin-bottom: 20px; }
     #btn-restart { padding: 15px 40px; background: #ff3333; color: white; font-size: 24px; font-weight: bold; border: none; border-radius: 10px; cursor: pointer; }
@@ -91,28 +90,23 @@ let shakeTimer = 0;
 let hitStopTimer = 0; 
 let isGameOver = false;
 
-// نظام المؤثرات (Particles)
+// جزيئات الدماء والشرر
 const particles = [];
 function spawnParticles(x, y, color, count = 10) {
     for (let i = 0; i < count; i++) {
         particles.push({
-            x: x, y: y,
-            vx: (Math.random() - 0.5) * 20,
-            vy: (Math.random() - 0.5) * 20 - 5,
+            x: x, y: y, vx: (Math.random() - 0.5) * 20, vy: (Math.random() - 0.5) * 20 - 5,
             life: 1.0, color: color, size: Math.random() * 8 + 4
         });
     }
 }
-
 function updateParticles(dt) {
     for (let i = particles.length - 1; i >= 0; i--) {
         let p = particles[i];
-        p.x += p.vx; p.y += p.vy; p.vy += 1; // جاذبية
-        p.life -= dt * 2;
+        p.x += p.vx; p.y += p.vy; p.vy += 1; p.life -= dt * 2;
         if (p.life <= 0) particles.splice(i, 1);
     }
 }
-
 function drawParticles(ctx) {
     const s = scale();
     particles.forEach(p => {
@@ -142,6 +136,9 @@ loadSprites('deadnj', 9, sprites.death);
 loadSprites('newnjshoot', 5, sprites.shoot);            
 loadSprites('NJJUMPSHOOT', 2, sprites.jumpShoot);       
 
+// نظام المقذوفات (كرات الطاقة والسحر)
+const projectiles = [];
+
 class Fighter {
     constructor(x, facing, isEnemy) {
         this.x = x; this.y = 0; this.vx = 0; this.vy = 0;
@@ -166,20 +163,24 @@ class Fighter {
             else if (input.right) { this.vx = SPEED; this.facing = 1; }
             else this.vx = 0;
 
-            // منع القفز إذا لم يكن على الأرض
             if (input.jump && this.onGround) { this.vy = JUMP_V; this.onGround = false; }
             
             if (input.punch && this.attackTimer <= 0) { this.attackTimer = 0.4; this.state = 'punch'; this.hasHit = false; }
             if (input.kick && this.attackTimer <= 0) { this.attackTimer = 0.5; this.state = 'sword'; this.hasHit = false; }
-            if (input.shoot && this.attackTimer <= 0) { this.attackTimer = 0.6; this.state = 'shoot'; this.hasHit = false; }
+            
+            // إطلاق السحر
+            if (input.shoot && this.attackTimer <= 0) { 
+                this.attackTimer = 0.6; this.state = 'shoot'; this.hasHit = false; 
+                // إنشاء مقذوف
+                projectiles.push({
+                    x: this.x + (this.facing * 50), y: this.y + 100,
+                    vx: this.facing * 1200, isEnemy: this.isEnemy, life: 2.0
+                });
+            }
         }
 
-        // فيزياء القفز
-        this.vy += GRAVITY * dt; 
-        this.y += this.vy * dt; 
-        this.x += this.vx * dt;
-
-        // إصلاح النزول تحت الأرض
+        // فيزياء وحركة
+        this.vy += GRAVITY * dt; this.y += this.vy * dt; this.x += this.vx * dt;
         if (this.y >= 0) { this.y = 0; this.vy = 0; this.onGround = true; }
 
         if (this.x < 100) this.x = 100;
@@ -195,35 +196,22 @@ class Fighter {
             }
         }
 
-        // فحص الضربة
-        if (this.attackTimer > 0 && !this.hasHit && opponent && opponent.hp > 0) {
+        // فحص ضربات اليد والسيف
+        if (this.attackTimer > 0 && !this.hasHit && opponent && opponent.hp > 0 && this.state !== 'shoot') {
             let reach = 120; let dmg = 10;
             if (this.state === 'sword') { reach = 180; dmg = 20; }
-            if (this.state === 'shoot') { reach = 400; dmg = 15; }
 
             const hitX = this.x + (this.facing * reach);
             const oppHitX = opponent.x;
-            
-            let isHit = false;
-            if (this.state === 'shoot') {
-                if ((this.facing === 1 && oppHitX > this.x && oppHitX < hitX) || (this.facing === -1 && oppHitX < this.x && oppHitX > hitX)) isHit = true;
-            } else {
-                if (Math.abs(hitX - oppHitX) < 60) isHit = true;
-            }
 
-            if (isHit) {
+            if (Math.abs(hitX - oppHitX) < 60) {
                 opponent.hp = Math.max(0, opponent.hp - dmg);
                 opponent.vx = this.facing * 500; 
-                shakeTimer = 0.15;
-                hitStopTimer = 0.05; 
-                this.hasHit = true;
-                
-                // مؤثرات الدماء
+                shakeTimer = 0.15; hitStopTimer = 0.05; this.hasHit = true;
                 spawnParticles(oppHitX, opponent.y + 100, '#ff0000', 15);
             }
         }
 
-        // تحديث الحالة
         if (this.hp <= 0) {
             this.state = 'death';
         } else if (this.attackTimer <= 0) {
@@ -232,13 +220,10 @@ class Fighter {
             else this.state = 'idle';
         }
 
-        // الرسوم المتحركة
         this.animTimer += dt;
         const animSpeed = this.state === 'run' ? 0.1 : 0.15;
         if (this.animTimer > animSpeed) {
-            this.animTimer = 0;
-            this.currentFrame++;
-            
+            this.animTimer = 0; this.currentFrame++;
             let arr = sprites.idle;
             if (this.state === 'run') arr = sprites.run;
             else if (this.state === 'punch') arr = sprites.throw;
@@ -271,9 +256,9 @@ class Fighter {
             ctx.fillStyle = 'rgba(0,0,0,0.3)';
             ctx.beginPath(); ctx.ellipse(0, this.y * scale() + 8, 60, 15, 0, 0, Math.PI*2); ctx.fill();
             
-            // تغيير لون الخصم فقط (فلتر ألوان قوي)
+            // تغيير لون الخصم
             if (this.isEnemy) {
-                ctx.filter = 'drop-shadow(0 0 0 red) sepia(1) hue-rotate(-50deg) saturate(5) contrast(1.5)';
+                ctx.filter = 'sepia(1) hue-rotate(-50deg) saturate(3) contrast(1.2)';
             }
 
             ctx.drawImage(imgToDraw, -120, -180, 240, 240);
@@ -307,6 +292,7 @@ function drawUI(ctx, p1, p2) {
 const p1 = new Fighter(600, 1, false);
 const p2 = new Fighter(1320, -1, true); 
 
+// عقل الخصم
 let aiTimer = 0;
 const aiInput = { left: false, right: false, jump: false, punch: false, kick: false, shoot: false };
 
@@ -315,9 +301,9 @@ function updateAI(dt) {
 
     let reactionTime = 0.4;
     if (currentDifficulty === 'easy') reactionTime = 0.8;
-    if (currentDifficulty === 'medium') reactionTime = 0.4;
-    if (currentDifficulty === 'hard') reactionTime = 0.2;
-    if (currentDifficulty === 'master') reactionTime = 0.1;
+    if (currentDifficulty === 'medium') reactionTime = 0.3;
+    if (currentDifficulty === 'hard') reactionTime = 0.15;
+    if (currentDifficulty === 'master') reactionTime = 0.05;
 
     aiTimer -= dt;
     aiInput.left = false; aiInput.right = false; aiInput.jump = false; 
@@ -326,13 +312,18 @@ function updateAI(dt) {
     const dist = Math.abs(p1.x - p2.x);
 
     if (aiTimer <= 0) {
-        if (dist > 200) {
+        if (dist > 300) {
             if (p1.x < p2.x) aiInput.left = true; else aiInput.right = true;
+            if(Math.random() < 0.2) aiInput.shoot = true; // يطلق النار من بعيد
             aiTimer = 0.2;
+        } else if (dist > 150) {
+            if(Math.random() < 0.5) { if (p1.x < p2.x) aiInput.left = true; else aiInput.right = true; }
+            else aiInput.shoot = true;
+            aiTimer = 0.3;
         } else {
             const action = Math.random();
-            if (action < 0.4) aiInput.punch = true;      
-            else if (action < 0.7) aiInput.kick = true;  
+            if (action < 0.5) aiInput.punch = true;      
+            else if (action < 0.8) aiInput.kick = true;  
             else if (action < 0.9) aiInput.shoot = true; 
             else aiInput.jump = true;                    
             aiTimer = reactionTime + Math.random() * 0.2; 
@@ -357,17 +348,34 @@ function gameLoop(now) {
     accumulator += dt;
     while (accumulator >= FIXED_DT) { 
         p1.update(FIXED_DT, inputs.p1, p2); 
-        updateAI(FIXED_DT);
+        updateAI(FIXED_DT); 
         p2.update(FIXED_DT, aiInput, p1); 
         updateParticles(FIXED_DT);
+
+        // تحديث المقذوفات (الكرات النارية والسحرية)
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+            let pr = projectiles[i];
+            pr.x += pr.vx * FIXED_DT; pr.life -= FIXED_DT;
+
+            // إذا أصابت الكرة الخصم
+            let target = pr.isEnemy ? p1 : p2;
+            if (Math.abs(pr.x - target.x) < 60 && target.hp > 0) {
+                target.hp = Math.max(0, target.hp - 15);
+                target.vx = (pr.vx > 0 ? 1 : -1) * 400;
+                shakeTimer = 0.2; hitStopTimer = 0.05;
+                spawnParticles(target.x, target.y + 100, pr.isEnemy ? '#ff3300' : '#00d2ff', 20);
+                projectiles.splice(i, 1);
+            } else if (pr.life <= 0 || pr.x < 0 || pr.x > 1920) {
+                projectiles.splice(i, 1);
+            }
+        }
+
         accumulator -= FIXED_DT; 
     }
 
     if (shakeTimer > 0) shakeTimer -= dt;
-    
     renderGame();
 
-    // التحقق من انتهاء اللعبة
     if (p1.hp <= 0 || p2.hp <= 0) {
         isGameOver = true;
         gameOverScreen.style.display = 'flex';
@@ -384,16 +392,25 @@ function renderGame() {
     drawBackground(ctx); 
     p1.render(ctx); 
     p2.render(ctx); 
-    drawParticles(ctx); // رسم المؤثرات
+    
+    // رسم الكرات النارية والسحرية
+    const s = scale();
+    projectiles.forEach(pr => {
+        ctx.fillStyle = pr.isEnemy ? '#ff3300' : '#00d2ff';
+        ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 20;
+        ctx.beginPath(); ctx.arc(pr.x * s, GROUND_Y() - (pr.y + 50) * s, 20 * s, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+    });
+
+    drawParticles(ctx); 
     drawUI(ctx, p1, p2);
     ctx.restore();
 }
 
-// إعادة اللعب
 document.getElementById('btn-restart').addEventListener('click', () => {
     p1.hp = 100; p1.x = 600; p1.y = 0; p1.state = 'idle';
     p2.hp = 100; p2.x = 1320; p2.y = 0; p2.state = 'idle';
     particles.length = 0;
+    projectiles.length = 0;
     isGameOver = false;
     gameOverScreen.style.display = 'none';
     lastTime = performance.now();
