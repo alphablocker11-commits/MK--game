@@ -56,3 +56,40 @@ canvas { display: block; width: 100vw; height: 100vh; }
 #settings-menu.active { display: flex; }
 #settings-menu select { padding: 10px; border-radius: 5px; font-size: 16px; }
 #close-settings { padding: 10px 20px; background: #7a4dff; border: none; color: white; border-radius: 5px; font-size: 16px; cursor: pointer; }
+/* =========================================
+   تنسيقات شاشة الإعدادات المطورة
+   ========================================= */
+.setting-row {
+  display: flex; justify-content: space-between; align-items: center;
+  background: rgba(0,0,0,0.3); padding: 10px; border-radius: 8px;
+}
+
+.size-btn {
+  width: 35px; height: 35px; border-radius: 50%;
+  background: #7a4dff; color: white; border: none;
+  font-size: 20px; font-weight: bold; cursor: pointer;
+}
+
+/* وضع التخصيص (Customization Mode) */
+body.editing-mode .controls-container,
+body.editing-mode .action-btn,
+body.editing-mode .joystick-container {
+  border: 2px dashed #00ffcc !important;
+  opacity: 0.8;
+}
+
+body.editing-mode #game {
+  filter: blur(2px) brightness(0.5);
+  pointer-events: none; /* منع اللعب أثناء التعديل */
+}
+
+body.editing-mode .action-btn,
+body.editing-mode .joystick-container {
+  cursor: grab;
+  pointer-events: auto; /* تفعيل السحب */
+}
+
+body.editing-mode .action-btn:active,
+body.editing-mode .joystick-container:active {
+  cursor: grabbing;
+}
