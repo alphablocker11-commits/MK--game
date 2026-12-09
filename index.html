@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Shadow Samurai - True Combat</title>
+<title>Shadow Samurai - VS CPU</title>
 <style>
     * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
     body { background: #000; overflow: hidden; font-family: 'Segoe UI', Tahoma, sans-serif; touch-action: none; }
@@ -13,9 +13,7 @@
 
     .controls-layer { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 20; }
     
-    /* إصلاح أماكن الأزرار: عصا التحكم يسار، الأزرار يمين */
     #controls-p1 { position: absolute; bottom: 5vh; left: 5vw; pointer-events: auto; display: flex; align-items: center; }
-    
     .joystick-zone { width: 140px; height: 140px; background: rgba(255,255,255,0.1); border: 3px solid rgba(255,255,255,0.4); border-radius: 50%; display: flex; justify-content: center; align-items: center; }
     .joystick-knob { width: 60px; height: 60px; background: rgba(255,255,255,0.6); border-radius: 50%; box-shadow: 0 0 10px rgba(0,0,0,0.5); }
 
@@ -32,13 +30,11 @@
 <div id="fps">FPS: --</div>
 
 <div class="controls-layer">
-    <!-- عصا التحكم في اليسار -->
     <div id="controls-p1">
         <div class="joystick-zone" id="joy-p1">
             <div class="joystick-knob"></div>
         </div>
     </div>
-    <!-- أزرار الهجوم في اليمين -->
     <div class="action-buttons">
         <div class="action-btn punch" id="btn-punch">رمي</div>
         <div class="action-btn kick" id="btn-kick">سيف</div>
@@ -68,7 +64,9 @@ function scale() { return canvas.height / VIRTUAL_HEIGHT; }
 let shakeTimer = 0;
 const inputs = { p1: { left: false, right: false, jump: false, punch: false, kick: false, shoot: false } };
 
+// ============================================
 // تحميل الصور
+// ============================================
 const sprites = { idle: [], run: [], sword: [], throw: [], jump: [], death: [], shoot: [], jumpShoot: [] };
 
 function loadSprites(prefix, count, targetArray) {
@@ -89,6 +87,9 @@ loadSprites('deadnj', 9, sprites.death);
 loadSprites('newnjshoot', 5, sprites.shoot);            
 loadSprites('NJJUMPSHOOT', 2, sprites.jumpShoot);       
 
+// ============================================
+// كلاس المقاتل
+// ============================================
 class Fighter {
     constructor(x, facing) {
         this.x = x; this.y = 0; this.vx = 0; this.vy = 0;
@@ -204,14 +205,24 @@ class Fighter {
         if (imgToDraw && imgToDraw.complete) {
             ctx.fillStyle = 'rgba(0,0,0,0.3)';
             ctx.beginPath(); ctx.ellipse(0, this.y * scale() + 8, 60, 15, 0, 0, Math.PI*2); ctx.fill();
-            
-            // تم تعديل الإحداثيات هنا لتنزل الشخصية على الأرض
+            // تم تعديل الإحداثيات لتكون على الأرض
             ctx.drawImage(imgToDraw, -120, -180, 240, 240);
+            
+            // تلوين الخصم بلون مختلف (تأثير بسيط للتفريق)
+            if (this === p2) {
+                ctx.globalCompositeOperation = 'source-atop';
+                ctx.fillStyle = 'rgba(255, 0, 0, 0.3)';
+                ctx.fillRect(-120, -180, 240, 240);
+                ctx.globalCompositeOperation = 'source-over';
+            }
         }
         ctx.restore();
     }
 }
 
+// ============================================
+// رسم الخلفية والواجهة
+// ============================================
 function drawBackground(ctx) {
     const W = canvas.width; const H = canvas.height; const groundY = GROUND_Y();
     const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY); 
@@ -231,11 +242,56 @@ function drawUI(ctx, p1, p2) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(p2X, y, barWidth, barHeight); 
     ctx.fillStyle = '#ff6b00'; ctx.fillRect(p2X + barWidth * (1 - p2.hp/p2.maxHp), y, barWidth * (p2.hp/p2.maxHp), barHeight); 
     ctx.strokeStyle = '#fff'; ctx.strokeRect(p2X, y, barWidth, barHeight);
+
+    if (p1.hp === 0 || p2.hp === 0) {
+        ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(0, canvas.height/2 - 100, canvas.width, 200);
+        ctx.fillStyle = '#ff0000'; ctx.font = 'bold 120px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('K.O!', canvas.width/2, canvas.height/2);
+    }
 }
 
 const p1 = new Fighter(600, 1);
 const p2 = new Fighter(1320, -1); 
 
+// ============================================
+// عقل الخصم (AI Logic)
+// ============================================
+let aiTimer = 0;
+const aiInput = { left: false, right: false, jump: false, punch: false, kick: false, shoot: false };
+
+function updateAI(dt) {
+    if (p2.hp <= 0 || p1.hp <= 0) return; // لا يتحرك إذا مات أحد
+
+    aiTimer -= dt;
+    
+    // تصفير المدخلات في كل إطار
+    aiInput.left = false; aiInput.right = false; aiInput.jump = false; 
+    aiInput.punch = false; aiInput.kick = false; aiInput.shoot = false;
+
+    const dist = Math.abs(p1.x - p2.x);
+
+    if (aiTimer <= 0) {
+        // إذا كان بعيداً، اقترب منه
+        if (dist > 200) {
+            if (p1.x < p2.x) aiInput.left = true; else aiInput.right = true;
+            aiTimer = 0.2; // سرعة اتخاذ القرار
+        } 
+        // إذا كان قريباً، هاجم
+        else {
+            const action = Math.random();
+            if (action < 0.4) aiInput.punch = true;      // 40% لكمة (رمي)
+            else if (action < 0.7) aiInput.kick = true;  // 30% رفسة (سيف)
+            else if (action < 0.9) aiInput.shoot = true; // 20% سحر
+            else aiInput.jump = true;                    // 10% قفز
+            
+            aiTimer = 0.4 + Math.random() * 0.4; // وقت استرجاع بين الهجمات
+        }
+    }
+}
+
+// ============================================
+// حلقة اللعبة الرئيسية
+// ============================================
 let lastTime = performance.now(); let accumulator = 0; const FIXED_DT = 1 / 120; let fpsTimer = 0; let frameCount = 0;
 
 function gameLoop(now) {
@@ -244,8 +300,13 @@ function gameLoop(now) {
     
     accumulator += dt;
     while (accumulator >= FIXED_DT) { 
+        // تحديث اللاعب الأول
         p1.update(FIXED_DT, inputs.p1, p2); 
-        p2.update(FIXED_DT, {left:false, right:false, jump:false, punch:false, kick:false, shoot:false}, p1); 
+        
+        // تحديث الذكاء الاصطناعي ثم اللاعب الثاني
+        updateAI(FIXED_DT);
+        p2.update(FIXED_DT, aiInput, p1); 
+        
         accumulator -= FIXED_DT; 
     }
 
@@ -261,6 +322,9 @@ function gameLoop(now) {
     if (fpsTimer >= 0.5) { fpsEl.textContent = 'FPS: ' + Math.round(frameCount / fpsTimer); fpsTimer = 0; frameCount = 0; }
 }
 
+// ============================================
+// إعداد اللمس
+// ============================================
 function setupTouch() {
     const zone = document.getElementById('joy-p1'); const knob = zone.querySelector('.joystick-knob');
     let active = false; let center = { x: 0, y: 0 }; const maxDist = 40;
