@@ -2,683 +2,405 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>Shadow Kombat: Ultimate Engine</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>MK Anime Fighter</title>
 <style>
-    /* ================= CSS ================= */
     * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
-    body { background: #000; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #fff; }
-    canvas { display: block; width: 100vw; height: 100vh; object-fit: contain; background: #111; }
+    body { background: #000; overflow: hidden; font-family: 'Segoe UI', Tahoma, sans-serif; touch-action: none; }
+    canvas { display: block; width: 100vw; height: 100vh; }
     
-    /* Pre-Match Menu */
-    #menu-overlay {
-        position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-        background: rgba(10, 10, 15, 0.95); z-index: 100;
-        display: flex; flex-direction: column; justify-content: center; align-items: center;
-        backdrop-filter: blur(10px);
-    }
-    .menu-panel {
-        background: linear-gradient(180deg, #222, #111); border: 2px solid #ff3333;
-        border-radius: 10px; padding: 30px; width: 90%; max-width: 800px;
-        box-shadow: 0 0 30px rgba(255, 51, 51, 0.3); display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
-    }
-    .menu-panel h1 { grid-column: 1 / -1; text-align: center; color: #ff3333; text-shadow: 0 0 10px #ff0000; font-size: 36px; margin-bottom: 10px;}
-    .menu-group { display: flex; flex-direction: column; gap: 8px; }
-    .menu-group label { color: #aaa; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; }
-    .menu-group select { padding: 10px; background: #000; color: #fff; border: 1px solid #555; border-radius: 5px; font-size: 16px; outline: none; cursor: pointer; }
-    .menu-group select:focus { border-color: #ff3333; }
-    
-    #btn-start {
-        grid-column: 1 / -1; padding: 15px; margin-top: 20px;
-        background: #ff3333; color: #000; font-weight: bold; font-size: 20px;
-        border: none; border-radius: 5px; cursor: pointer; text-transform: uppercase;
-        transition: all 0.2s; box-shadow: 0 0 15px #ff3333;
-    }
-    #btn-start:hover { background: #ff5555; transform: scale(1.02); }
+    #fps { position: fixed; top: 15px; left: 15px; color: #0f0; font-family: monospace; background: rgba(0,0,0,0.6); padding: 5px 10px; border-radius: 5px; z-index: 10; }
 
-    /* HUD & FPS */
-    #fps-counter {
-        position: fixed; top: 10px; left: 10px; background: rgba(0,0,0,0.7);
-        padding: 5px 15px; border: 1px solid #333; border-radius: 5px;
-        font-family: monospace; color: #0f0; font-size: 16px; z-index: 50; pointer-events: none;
-    }
-
-    /* Touch Controls */
-    .touch-controls { position: fixed; bottom: 20px; z-index: 50; display: none; pointer-events: none; }
-    .touch-controls.active { display: flex; }
-    #controls-p1 { left: 20px; }
-    #controls-p2 { right: 20px; flex-direction: row-reverse; }
+    /* أزرار التحكم */
+    .controls-layer { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 20; }
     
-    .joystick-zone {
-        width: 120px; height: 120px; background: rgba(255,255,255,0.1);
-        border: 2px solid rgba(255,255,255,0.3); border-radius: 50%;
-        position: relative; pointer-events: auto; display: flex; justify-content: center; align-items: center;
-    }
-    .joystick-knob {
-        width: 50px; height: 50px; background: rgba(255,255,255,0.5);
-        border-radius: 50%; pointer-events: none; transition: transform 0.05s;
-    }
-    .action-btns { display: flex; gap: 10px; margin: 0 20px; align-items: flex-end; pointer-events: auto;}
-    .btn {
-        width: 60px; height: 60px; border-radius: 50%; background: rgba(255,255,255,0.1);
-        border: 2px solid #fff; display: flex; justify-content: center; align-items: center;
-        color: #fff; font-weight: bold; font-size: 12px;
-    }
-    .btn:active, .btn.active { background: rgba(255,255,255,0.4); transform: scale(0.95); }
-    .btn.punch { border-color: #ffd166; }
-    .btn.kick { border-color: #ff6b6b; }
-    .btn.block { border-color: #00d2ff; }
+    /* أزرار اللاعب الأول فقط */
+    #controls-p1 { position: absolute; bottom: 5vh; left: 5vw; pointer-events: auto; display: flex; align-items: flex-end; gap: 20px; }
+    
+    /* عصا التحكم */
+    .joystick-zone { width: 140px; height: 140px; background: rgba(255,255,255,0.1); border: 3px solid rgba(255,255,255,0.4); border-radius: 50%; display: flex; justify-content: center; align-items: center; }
+    .joystick-knob { width: 60px; height: 60px; background: rgba(255,255,255,0.6); border-radius: 50%; box-shadow: 0 0 10px rgba(0,0,0,0.5); }
+
+    /* أزرار الهجوم */
+    .action-buttons { display: flex; gap: 15px; pointer-events: auto; }
+    .action-btn { width: 75px; height: 75px; border-radius: 50%; background: rgba(0,0,0,0.6); border: 3px solid #fff; display: flex; justify-content: center; align-items: center; color: #fff; font-weight: bold; font-size: 16px; box-shadow: 0 4px 10px rgba(0,0,0,0.5); transition: transform 0.1s, background 0.1s; }
+    .action-btn:active { transform: scale(0.9); background: rgba(255,255,255,0.3); }
+    .action-btn.punch { border-color: #ffd166; color: #ffd166; }
+    .action-btn.kick { border-color: #ff6b6b; color: #ff6b6b; }
+    .action-btn.block { border-color: #00d2ff; color: #00d2ff; }
+    .action-btn.magic { border-color: #c77dff; color: #c77dff; }
 </style>
 </head>
 <body>
-
-<div id="fps-counter">FPS: --</div>
-
-<div id="menu-overlay">
-    <div class="menu-panel">
-        <h1>SHADOW KOMBAT</h1>
-        
-        <div class="menu-group">
-            <label>الدقة (Resolution)</label>
-            <select id="sel-res">
-                <option value="720">720p HD</option>
-                <option value="1080" selected>1080p Full HD</option>
-                <option value="1440">1440p 2K</option>
-                <option value="2160">4K Ultra HD</option>
-            </select>
-        </div>
-        
-        <div class="menu-group">
-            <label>معدل التحديث (FPS Limit)</label>
-            <select id="sel-fps">
-                <option value="60">60 Hz</option>
-                <option value="120" selected>120 Hz</option>
-                <option value="144">144 Hz</option>
-                <option value="0">Uncapped</option>
-            </select>
-        </div>
-
-        <div class="menu-group">
-            <label>الصعوبة (AI Difficulty)</label>
-            <select id="sel-diff">
-                <option value="1">مبتدئ (Novice)</option>
-                <option value="2" selected>متوسط (Warrior)</option>
-                <option value="3">صعب (Master)</option>
-                <option value="4">مستحيل (UMK3 Arcade)</option>
-            </select>
-        </div>
-
-        <div class="menu-group">
-            <label>الحلبة (Arena)</label>
-            <select id="sel-arena">
-                <option value="1">الجسر المظلم (Dark Pit)</option>
-                <option value="2" selected>معبد النيران (Hellfire Temple)</option>
-                <option value="3">الساحة الإمبراطورية (Shao Kahn's Arena)</option>
-                <option value="4">الغابة المسحورة (Living Forest)</option>
-            </select>
-        </div>
-
-        <button id="btn-start">بدء القتال (FIGHT)</button>
-    </div>
-</div>
-
-<!-- Touch Controls (Hidden by default) -->
-<div class="touch-controls" id="controls-p1">
-    <div class="joystick-zone" id="joy-p1"><div class="joystick-knob"></div></div>
-    <div class="action-btns">
-        <div class="btn punch" data-p="p1" data-a="punch">لكمة</div>
-        <div class="btn kick" data-p="p1" data-a="kick">رفسة</div>
-        <div class="btn block" data-p="p1" data-a="block">صد</div>
-    </div>
-</div>
-
-<div class="touch-controls" id="controls-p2">
-    <div class="joystick-zone" id="joy-p2"><div class="joystick-knob"></div></div>
-    <div class="action-btns">
-        <div class="btn punch" data-p="p2" data-a="punch">لكمة</div>
-        <div class="btn kick" data-p="p2" data-a="kick">رفسة</div>
-        <div class="btn block" data-p="p2" data-a="block">صد</div>
-    </div>
-</div>
-
 <canvas id="game"></canvas>
+<div id="fps">FPS: --</div>
+
+<div class="controls-layer">
+    <div id="controls-p1">
+        <div class="joystick-zone" id="joy-p1">
+            <div class="joystick-knob"></div>
+        </div>
+        <div class="action-buttons">
+            <div class="action-btn punch" id="btn-punch">لكمة</div>
+            <div class="action-btn kick" id="btn-kick">رفسة</div>
+            <div class="action-btn block" id="btn-block">صد</div>
+            <div class="action-btn magic" id="btn-magic">سحر</div>
+        </div>
+    </div>
+</div>
 
 <script>
-// ================= ENGINE & CONSTANTS =================
+// ============================================
+// إعدادات المحرك الأساسية
+// ============================================
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d', { alpha: false });
-const fpsEl = document.getElementById('fps-counter');
-const menu = document.getElementById('menu-overlay');
-const touchControls = document.querySelectorAll('.touch-controls');
+const fpsEl = document.getElementById('fps');
 
-let RES_WIDTH = 1920, RES_HEIGHT = 1080, TARGET_FPS = 120, AI_DIFF = 2, CURRENT_ARENA = 2;
-let REAL_SCALE = 1;
+// إعداد الدقة
+let DPR = Math.min(window.devicePixelRatio || 1, 2);
+function resize() {
+    canvas.width = Math.floor(window.innerWidth * DPR);
+    canvas.height = Math.floor(window.innerHeight * DPR);
+    canvas.style.width = window.innerWidth + 'px';
+    canvas.style.height = window.innerHeight + 'px';
+}
+window.addEventListener('resize', resize);
+resize();
 
-let gameRunning = false;
-let time = 0;
-let gameLoopId;
+const GROUND_Y = () => canvas.height * 0.78;
+const VIRTUAL_HEIGHT = 1080;
+function scale() { return canvas.height / VIRTUAL_HEIGHT; }
 
-// Input State
+// الحالة العامة
+let isGameOver = false;
+let shakeTimer = 0;
+
+// المدخلات
 const inputs = {
-    p1: { left: false, right: false, jump: false, punch: false, kick: false, block: false },
-    p2: { left: false, right: false, jump: false, punch: false, kick: false, block: false }
+    p1: { left: false, right: false, jump: false, punch: false, kick: false, block: false, magic: false }
 };
 
-// UI Listeners
-document.getElementById('btn-start').addEventListener('click', () => {
-    RES_WIDTH = parseInt(document.getElementById('sel-res').value);
-    RES_HEIGHT = RES_WIDTH === 720 ? 720 : (RES_WIDTH === 1080 ? 1080 : (RES_WIDTH === 1440 ? 1440 : 2160));
-    RES_HEIGHT = Math.round(RES_WIDTH * 9 / 16);
-    
-    TARGET_FPS = parseInt(document.getElementById('sel-fps').value);
-    AI_DIFF = parseInt(document.getElementById('sel-diff').value);
-    CURRENT_ARENA = parseInt(document.getElementById('sel-arena').value);
-
-    // Setup Canvas Resolution
-    canvas.width = RES_WIDTH;
-    canvas.height = RES_HEIGHT;
-    REAL_SCALE = RES_WIDTH / 1920; // Scale factor for coordinates
-
-    menu.style.display = 'none';
-    touchControls.forEach(tc => tc.classList.add('active'));
-    
-    resetGame();
-    gameRunning = true;
-    lastTime = performance.now();
-    requestAnimationFrame(gameLoop);
-});
-
-// ================= UTILS & PARTICLES =================
-function rand(min, max) { return Math.random() * (max - min) + min; }
-function lerp(a, b, t) { return a + (b - a) * t; }
-
+// ============================================
+// نظام جزيئات الدماء والشرر
+// ============================================
 const particles = [];
-function spawnParticles(x, y, type, dir) {
-    const count = type === 'blood' ? 15 : (type === 'ice' ? 20 : 10);
-    for (let i = 0; i < count; i++) {
+function spawnBlood(x, y, dir) {
+    for (let i = 0; i < 15; i++) {
         particles.push({
             x: x, y: y,
-            vx: rand(-10, 10) + (dir * 10),
-            vy: rand(-20, 5),
-            life: 1.0,
-            size: rand(3, 10),
-            color: type === 'blood' ? `hsl(0, 100%, ${rand(30, 50)}%)` : (type === 'ice' ? `hsl(190, 100%, ${rand(50, 80)}%)` : `hsl(30, 100%, ${rand(50, 80)}%)`),
-            gravity: type === 'blood' ? 0.5 : 0.1
+            vx: (Math.random() * 20 - 10) + (dir * 10),
+            vy: Math.random() * -20 - 5,
+            life: 1.0, size: Math.random() * 8 + 4, color: '#ff0000'
         });
     }
 }
 
 function updateParticles(dt) {
     for (let i = particles.length - 1; i >= 0; i--) {
-        let p = particles[i];
-        p.x += p.vx * dt * 60; p.y += p.vy * dt * 60; p.vy += p.gravity * dt * 60;
-        p.life -= dt * 1.5;
+        const p = particles[i];
+        p.x += p.vx; p.y += p.vy; p.vy += 50 * dt; p.life -= dt * 1.5;
         if (p.life <= 0) particles.splice(i, 1);
     }
 }
 
-function drawParticles() {
+function drawParticles(ctx) {
+    const s = scale();
     particles.forEach(p => {
-        ctx.fillStyle = p.color;
-        ctx.globalAlpha = Math.max(0, p.life);
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillStyle = p.color; ctx.globalAlpha = Math.max(0, p.life);
+        ctx.beginPath(); ctx.arc(p.x * s, GROUND_Y() - p.y * s, p.size * s * p.life, 0, Math.PI * 2); ctx.fill();
     });
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = 1.0;
 }
 
-// ================= ARENAS (PARALLAX BACKGROUNDS) =================
-function drawArena() {
-    if (CURRENT_ARENA === 1) {
-        // Dark Pit
-        ctx.fillStyle = '#0a0a1a'; ctx.fillRect(0, 0, RES_WIDTH, RES_HEIGHT);
-        // Moon
-        ctx.fillStyle = '#eeeeff'; ctx.beginPath(); ctx.arc(RES_WIDTH * 0.8, RES_HEIGHT * 0.2, RES_HEIGHT * 0.15, 0, Math.PI * 2); ctx.fill();
-        // Bridge
-        ctx.fillStyle = '#222'; ctx.fillRect(0, RES_HEIGHT * 0.7, RES_WIDTH, RES_HEIGHT * 0.3);
-        ctx.strokeStyle = '#444'; ctx.lineWidth = 5; ctx.strokeRect(0, RES_HEIGHT * 0.7, RES_WIDTH, 10);
-    } 
-    else if (CURRENT_ARENA === 2) {
-        // Hellfire Temple
-        let grad = ctx.createLinearGradient(0, 0, 0, RES_HEIGHT);
-        grad.addColorStop(0, '#1a0000'); grad.addColorStop(0.6, '#550000'); grad.addColorStop(1, '#ff3300');
-        ctx.fillStyle = grad; ctx.fillRect(0, 0, RES_WIDTH, RES_HEIGHT);
-        // Lava glow
-        ctx.fillStyle = 'rgba(255, 100, 0, 0.4)'; ctx.fillRect(0, RES_HEIGHT * 0.75, RES_WIDTH, RES_HEIGHT * 0.25);
-        // Pillars
-        ctx.fillStyle = '#222'; ctx.fillRect(100, RES_HEIGHT * 0.3, 100, RES_HEIGHT * 0.7);
-        ctx.fillRect(RES_WIDTH - 200, RES_HEIGHT * 0.3, 100, RES_HEIGHT * 0.7);
-        ctx.fillRect(RES_WIDTH * 0.4, RES_HEIGHT * 0.4, 120, RES_HEIGHT * 0.6);
-    }
-    else if (CURRENT_ARENA === 3) {
-        // Shao Kahn Arena
-        ctx.fillStyle = '#2a1a1a'; ctx.fillRect(0, 0, RES_WIDTH, RES_HEIGHT);
-        ctx.fillStyle = '#111'; ctx.fillRect(0, RES_HEIGHT * 0.75, RES_WIDTH, RES_HEIGHT * 0.25); // Marble floor
-        // Red Banners
-        ctx.fillStyle = '#800000';
-        for(let i=0; i<5; i++) { ctx.fillRect(RES_WIDTH * 0.1 + i * RES_WIDTH * 0.2, 0, 80, RES_HEIGHT * 0.4); }
-        // Torches
-        for(let i=1; i<5; i++) {
-            let tx = RES_WIDTH * (i/5);
-            ctx.fillStyle = '#ffaa00'; ctx.beginPath(); ctx.arc(tx, RES_HEIGHT * 0.3, 30 + Math.sin(time*5+i)*5, 0, Math.PI*2); ctx.fill();
-        }
-    }
-    else {
-        // Living Forest
-        ctx.fillStyle = '#051005'; ctx.fillRect(0, 0, RES_WIDTH, RES_HEIGHT);
-        // Moonlight rays
-        ctx.fillStyle = 'rgba(200, 255, 200, 0.05)';
-        ctx.beginPath(); ctx.moveTo(RES_WIDTH*0.2, 0); ctx.lineTo(RES_WIDTH*0.5, RES_HEIGHT); ctx.lineTo(RES_WIDTH*0.7, RES_HEIGHT); ctx.lineTo(RES_WIDTH*0.4, 0); ctx.fill();
-        // Trees
-        ctx.fillStyle = '#0a1a0a';
-        for(let i=0; i<6; i++) {
-            let tx = RES_WIDTH * (i/6) + 50;
-            ctx.fillRect(tx, 0, 80, RES_HEIGHT);
-            ctx.beginPath(); ctx.arc(tx+40, RES_HEIGHT*0.3, 150, 0, Math.PI*2); ctx.fill();
-        }
-    }
-}
-
-// ================= FIGHTER CLASS (Procedural Rendering) =================
+// ============================================
+// كلاس المقاتل
+// ============================================
 class Fighter {
     constructor(x, facing, colors, isP1) {
         this.x = x; this.y = 0; this.vx = 0; this.vy = 0;
         this.facing = facing; this.onGround = true;
         this.hp = 100; this.maxHp = 100;
-        this.isP1 = isP1; this.colors = colors;
-        
-        this.state = 'idle';
-        this.animTimer = 0;
-        this.attackTimer = 0;
-        this.hasHit = false;
-        
-        this.hurtTimer = 0;
-        this.hitStopTimer = 0;
-        this.stunTimer = 0;
-        
-        // Dimensions
-        this.h = 300 * (RES_WIDTH/1920);
-        this.w = 120 * (RES_WIDTH/1920);
-        
-        // Camera Shake offset
-        this.shakeX = 0; this.shakeY = 0;
-    }
-
-    triggerShake(intensity) {
-        this.shakeX = rand(-intensity, intensity);
-        this.shakeY = rand(-intensity, intensity);
-        setTimeout(() => { this.shakeX = 0; this.shakeY = 0; }, 50);
+        this.state = 'idle'; this.animTime = 0; this.walkPhase = 0; 
+        this.attackTimer = 0; this.hasHit = false; 
+        this.hurtTimer = 0; this.isP1 = isP1;
+        this.colors = colors; this.width = 110;
+        this.hitStun = 0; this.magicCooldown = 0;
     }
 
     update(dt, input, opponent) {
-        if (this.hitStopTimer > 0) { this.hitStopTimer -= dt; return; } // Freeze frame
-        
-        if (this.hurtTimer > 0) this.hurtTimer -= dt;
+        const SPEED = 800; const JUMP_V = -1600; const GRAVITY = 5000;
+
         if (this.attackTimer > 0) this.attackTimer -= dt;
-        if (this.stunTimer > 0) this.stunTimer -= dt;
+        if (this.hurtTimer > 0) this.hurtTimer -= dt;
+        if (this.hitStun > 0) this.hitStun -= dt;
+        if (this.magicCooldown > 0) this.magicCooldown -= dt;
+
+        if (this.hitStun > 0) {
+            this.state = 'hurt'; this.vx *= 0.9;
+        } else {
+            if (input.block) { this.vx = 0; this.state = 'block'; }
+            else if (this.attackTimer <= 0) {
+                if (input.left) { this.vx = -SPEED; this.facing = opponent.x > this.x ? 1 : -1; }
+                else if (input.right) { this.vx = SPEED; this.facing = opponent.x > this.x ? 1 : -1; }
+                else this.vx = 0;
+            }
+
+            if (input.jump && this.onGround) { this.vy = JUMP_V; this.onGround = false; }
+            if (input.punch && this.attackTimer <= 0) { this.attackTimer = 0.2; this.state = 'punch'; this.hasHit = false; }
+            if (input.kick && this.attackTimer <= 0) { this.attackTimer = 0.3; this.state = 'kick'; this.hasHit = false; }
+            
+            if (input.magic && this.magicCooldown <= 0 && this.isP1) {
+                this.magicCooldown = 1.5; this.attackTimer = 0.4; this.state = 'magic';
+                spawnProjectile(this, 'ice');
+            }
+        }
+
+        this.vy += GRAVITY * dt; this.y += this.vy * dt; this.x += this.vx * dt;
+        if (this.y >= 0) { this.y = 0; this.vy = 0; this.onGround = true; }
+
+        const margin = 100; const arenaWidth = 1920;
+        if (this.x < margin) this.x = margin;
+        if (this.x > arenaWidth - margin) this.x = arenaWidth - margin;
         
-        if (this.stunTimer <= 0) {
-            // Movement
-            const speed = 800 * (RES_WIDTH/1920);
-            if (input.left) { this.vx = -speed; this.facing = opponent.x > this.x ? 1 : -1; }
-            else if (input.right) { this.vx = speed; this.facing = opponent.x > this.x ? 1 : -1; }
-            else this.vx = 0;
-            
-            if (input.jump && this.onGround) {
-                this.vy = -2200 * (RES_WIDTH/1920);
-                this.onGround = false;
-                this.state = 'jump';
+        if (opponent && this.hitStun <= 0) {
+            const dist = Math.abs(this.x - opponent.x); const minDist = this.width;
+            if (dist < minDist) {
+                const push = (minDist - dist) / 2;
+                if (this.x < opponent.x) { this.x -= push; opponent.x += push; } 
+                else { this.x += push; opponent.x -= push; }
             }
-
-            // Attacks
-            if (input.punch && this.attackTimer <= 0 && this.onGround) {
-                this.state = 'punch'; this.attackTimer = 0.25; this.hasHit = false;
-            }
-            if (input.kick && this.attackTimer <= 0 && this.onGround) {
-                this.state = 'kick'; this.attackTimer = 0.35; this.hasHit = false;
-            }
-            if (input.block) this.state = 'block';
         }
 
-        // Physics
-        const gravity = 5000 * (RES_WIDTH/1920);
-        this.vy += gravity * dt;
-        this.y += this.vy * dt;
-        this.x += this.vx * dt;
-
-        if (this.y >= 0) {
-            this.y = 0; this.vy = 0; this.onGround = true;
-            if (this.state === 'jump') this.state = 'idle';
-        }
-
-        // Boundaries & Pushbox
-        this.x = Math.max(100, Math.min(RES_WIDTH - 100, this.x));
-        const dist = Math.abs(this.x - opponent.x);
-        if (dist < this.w * 1.5 && Math.abs(this.y - opponent.y) < 100) {
-            const overlap = (this.w * 1.5) - dist;
-            if (this.x < opponent.x) this.x -= overlap / 2;
-            else this.x += overlap / 2;
-        }
-
-        // Reset state if no attack/movement
-        if (this.attackTimer <= 0 && this.stunTimer <= 0 && !input.block) {
-            if (this.onGround && this.vx === 0) this.state = 'idle';
-            else if (this.onGround && this.vx !== 0) this.state = 'walk';
-        }
-
-        // Hitbox Detection
-        if (this.attackTimer > 0 && !this.hasHit && opponent.stunTimer <= 0) {
-            const range = this.state === 'kick' ? this.w * 2.5 : this.w * 2;
-            const inFront = (opponent.x - this.x) * this.facing > 0;
-            
-            if (dist < range && inFront && Math.abs(this.y - opponent.y) < 150) {
+        // فحص الإصابة
+        if (this.attackTimer > 0 && !this.hasHit && opponent && this.hitStun <= 0) {
+            const attackRange = this.state === 'kick' ? 200 : 160; 
+            const dist = Math.abs(this.x - opponent.x);
+            if (dist < attackRange && Math.abs(this.y - opponent.y) < 150) {
                 if (opponent.state !== 'block') {
-                    // HIT!
-                    opponent.hp = Math.max(0, opponent.hp - (this.state === 'kick' ? 15 : 10));
-                    opponent.hurtTimer = 0.3;
-                    opponent.stunTimer = 0.4;
-                    opponent.hitStopTimer = 0.08; // Freeze for impact
-                    opponent.vx = this.facing * 1200 * (RES_WIDTH/1920);
-                    if (!opponent.onGround) opponent.vy = -800;
-                    
-                    spawnParticles(opponent.x - (this.facing * 50), opponent.y + this.h / 2, 'blood', this.facing);
-                    this.triggerShake(15);
-                } else {
-                    // BLOCKED
-                    opponent.vx = this.facing * 400 * (RES_WIDTH/1920);
-                    this.triggerShake(5);
-                }
-                this.hasHit = true;
+                    const damage = this.state === 'kick' ? 15 : 10;
+                    opponent.hp = Math.max(0, opponent.hp - damage);
+                    opponent.hurtTimer = 0.3; opponent.hitStun = 0.3; 
+                    opponent.vx = this.facing * 600; 
+                    spawnBlood(opponent.x - (this.facing * 50), opponent.y + 150, this.facing);
+                    shakeTimer = 0.1;
+                    this.hasHit = true;
+                } else { opponent.vx = this.facing * 200; this.hasHit = true; }
             }
         }
 
-        this.animTimer += dt;
+        if (this.state !== 'punch' && this.state !== 'kick' && this.state !== 'block' && this.state !== 'hurt' && this.state !== 'magic') {
+            if (!this.onGround) this.state = 'jump';
+            else if (this.vx !== 0) this.state = 'walk';
+            else this.state = 'idle';
+        }
+        this.animTime += dt; this.walkPhase += dt * (this.state === 'walk' ? 15 : 5);
     }
 
-    draw() {
-        // Apply shakiness
-        ctx.save();
-        ctx.translate(this.x + this.shakeX, RES_HEIGHT * 0.78 - this.y + this.shakeY);
-        ctx.scale(this.facing, 1);
-
-        // Flash if hit
-        if (this.hurtTimer > 0 && Math.floor(this.hurtTimer * 30) % 2 === 0) {
-            ctx.filter = 'brightness(3)';
-        }
-
-        const s = (RES_WIDTH / 1920); // Scale factor
-        const walkSwing = this.state === 'walk' ? Math.sin(this.animTimer * 15) * 20 : 0;
-        const breathe = Math.sin(this.animTimer * 3) * 5 * s;
-
-        // --- PROCEDURAL ANATOMY DRAWING ---
-        // (Layered shapes with gradients to simulate muscles)
-
-        // 1. Shadow
-        ctx.fillStyle = 'rgba(0,0,0,0.4)';
-        ctx.beginPath(); ctx.ellipse(0, this.y + 10, 80*s - this.y/10, 15*s, 0, 0, Math.PI*2); ctx.fill();
-
-        // 2. Back Leg
-        this.drawLimb(ctx, -20*s, -120*s, walkSwing * s + (this.state === 'jump' ? -30*s : 0), 120*s, 15*s, this.colors.outfit2, s);
+    render(ctx) {
+        const s = scale(); const cx = this.x * s; const cy = GROUND_Y() - this.y * s;
+        ctx.save(); ctx.translate(cx, cy); ctx.scale(this.facing * s, s);
         
-        // 3. Back Arm
-        this.drawLimb(ctx, -40*s, -200*s, -walkSwing * s, 100*s, 12*s, this.colors.skin, s, true);
+        if (this.hurtTimer > 0 && Math.floor(this.hurtTimer * 30) % 2 === 0) { ctx.filter = 'brightness(3) drop-shadow(0 0 20px red)'; }
 
-        // 4. Torso (Chest & Abs)
-        ctx.save();
-        ctx.translate(0, -180*s + breathe);
-        // Abs
-        let absGrad = ctx.createLinearGradient(0, 0, 0, 80*s);
-        absGrad.addColorStop(0, this.colors.outfit); absGrad.addColorStop(1, this.colors.outfit2);
-        ctx.fillStyle = absGrad;
-        ctx.beginPath(); ctx.roundRect(-30*s, 0, 60*s, 80*s, 15*s); ctx.fill();
-        // Chest (Pecs)
-        ctx.fillStyle = this.colors.skin;
-        ctx.beginPath(); ctx.ellipse(-15*s, -20*s, 20*s, 25*s, 0, 0, Math.PI*2); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(15*s, -20*s, 20*s, 25*s, 0, 0, Math.PI*2); ctx.fill();
-        // Deltoids (Shoulders)
-        ctx.beginPath(); ctx.arc(-35*s, -10*s, 18*s, 0, Math.PI*2); ctx.fill();
-        ctx.beginPath(); ctx.arc(35*s, -10*s, 18*s, 0, Math.PI*2); ctx.fill();
-        ctx.restore();
+        const breathe = Math.sin(this.animTime * 3) * 3;
+        const walkSwing = this.state === 'walk' ? Math.sin(this.walkPhase) : 0;
+        const crouch = this.state === 'jump' ? -20 : 0;
+        
+        ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(0, this.y * scale() + 8, 55 - Math.min(this.y/20, 30), 12, 0, 0, Math.PI*2); ctx.fill();
+        
+        if (this.state === 'kick') { this.drawLeg(ctx, -18, 0, this.colors); this.drawLeg(ctx, 18, -90, this.colors); } 
+        else { this.drawLeg(ctx, -18, walkSwing * 25 + crouch, this.colors); this.drawLeg(ctx, 18, -walkSwing * 25 + crouch, this.colors); }
 
-        // 5. Front Leg
-        this.drawLimb(ctx, 20*s, -120*s, -walkSwing * s + (this.state === 'kick' ? -80*s : 0), 120*s, 18*s, this.colors.outfit2, s);
-
-        // 6. Front Arm (with attack animation)
-        let frontArmAngle = walkSwing * s;
-        if (this.state === 'punch') frontArmAngle = -90 * s;
-        this.drawLimb(ctx, 40*s, -200*s, frontArmAngle, 100*s, 15*s, this.colors.skin, s, false, this.state === 'punch');
-
-        // 7. Head & Neck
-        ctx.save();
-        ctx.translate(0, -270*s + breathe);
-        // Neck
-        ctx.fillStyle = this.colors.skin;
-        ctx.fillRect(-10*s, 0, 20*s, 20*s);
-        // Head
-        let headGrad = ctx.createRadialGradient(-10*s, -10*s, 5*s, 0, 0, 30*s);
-        headGrad.addColorStop(0, '#fff'); headGrad.addColorStop(1, this.colors.skin);
-        ctx.fillStyle = headGrad;
-        ctx.beginPath(); ctx.ellipse(0, -15*s, 25*s, 30*s, 0, 0, Math.PI*2); ctx.fill();
-        // Jaw/Chin
-        ctx.beginPath(); ctx.ellipse(5*s, 0, 15*s, 12*s, 0, 0, Math.PI*2); ctx.fill();
-        // Hair/Mask
-        ctx.fillStyle = this.colors.hair;
-        ctx.beginPath(); ctx.arc(0, -25*s, 28*s, Math.PI, 0); ctx.fill();
-        ctx.restore();
-
+        this.drawBody(ctx, breathe, this.colors);
+        
+        if (this.state === 'punch') { this.drawArm(ctx, -10, -90, this.colors, 120); this.drawArm(ctx, 38, walkSwing * 20, this.colors, 0); }
+        else if (this.state === 'magic') { this.drawArm(ctx, -10, -90, this.colors, 140); this.drawArm(ctx, 38, walkSwing * 20, this.colors, 0); }
+        else if (this.state === 'block') { this.drawArm(ctx, -20, -60, this.colors, 40); this.drawArm(ctx, 20, -60, this.colors, 40); }
+        else { this.drawArm(ctx, -38, -walkSwing * 20, this.colors, 0); this.drawArm(ctx, 38, walkSwing * 20, this.colors, 0); }
+        
+        this.drawHead(ctx, breathe, this.colors);
         ctx.restore();
     }
-
-    drawLimb(ctx, x, y, angle, length, thickness, color, s, isBack, isPunch) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(angle * Math.PI / 180);
-        
-        // Upper Limb
-        ctx.fillStyle = isBack ? '#222' : color; // Darken back limbs for depth
-        ctx.beginPath(); ctx.roundRect(-thickness/2, 0, thickness, length/2, thickness/2); ctx.fill();
-        
-        // Joint (Knee/Elbow)
-        ctx.beginPath(); ctx.arc(0, length/2, thickness/1.5, 0, Math.PI*2); ctx.fill();
-        
-        // Lower Limb
-        ctx.beginPath(); ctx.roundRect(-thickness/2.5, length/2, thickness/1.2, length/2, thickness/2); ctx.fill();
-        
-        // Extremity (Fist/Foot)
-        ctx.fillStyle = this.colors.skin;
-        if (isPunch) {
-            // Fist
-            ctx.beginPath(); ctx.arc(0, length + 10*s, 12*s, 0, Math.PI*2); ctx.fill();
-        } else {
-            // Foot
-            ctx.beginPath(); ctx.ellipse(10*s, length, 20*s, 10*s, 0, 0, Math.PI*2); ctx.fill();
-        }
+  
+    drawLeg(ctx, xOff, angle, c) {
+        ctx.save(); ctx.translate(xOff, -110); ctx.rotate(angle * Math.PI / 180);
+        roundedRect(ctx, -14, 0, 28, 70, 14, c.outfit2, c.outline); roundedRect(ctx, -12, 60, 24, 55, 12, c.outfit2, c.outline); roundedRect(ctx, -18, 105, 36, 22, 10, c.outfit, c.outline);
         ctx.restore();
+    }
+    drawBody(ctx, breathe, c) {
+        ctx.save(); ctx.translate(0, -110 + breathe); roundedRect(ctx, -42, -80, 84, 110, 26, c.outfit, c.outline); ctx.fillStyle = c.accent; ctx.fillRect(-40, -10, 80, 14); ctx.fillStyle = c.accent; ctx.beginPath(); ctx.arc(0, -50, 10, 0, Math.PI*2); ctx.fill(); ctx.strokeStyle = c.outline; ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
+    }
+    drawArm(ctx, xOff, angle, c, extend) {
+        ctx.save(); ctx.translate(xOff, -180); ctx.rotate(angle * Math.PI / 180); roundedRect(ctx, -12, 0, 24, 60, 12, c.skin, c.outline); roundedRect(ctx, -10, 55, 20, 55, 10, c.skin, c.outline);
+        ctx.fillStyle = c.skin; ctx.beginPath(); ctx.arc(0, 118 + extend, 16, 0, Math.PI*2); ctx.fill(); ctx.strokeStyle = c.outline; ctx.lineWidth = 4; ctx.stroke(); ctx.restore();
+    }
+    drawHead(ctx, breathe, c) {
+        ctx.save(); ctx.translate(0, -215 + breathe); roundedRect(ctx, -14, 10, 28, 30, 10, c.skin, c.outline); ctx.fillStyle = c.skin; ctx.beginPath(); ctx.ellipse(0, 0, 46, 52, 0, 0, Math.PI*2); ctx.fill(); ctx.strokeStyle = c.outline; ctx.lineWidth = 5; ctx.stroke();
+        ctx.fillStyle = c.hair; ctx.beginPath(); ctx.moveTo(-50, -10); ctx.quadraticCurveTo(-60, -80, -10, -70); ctx.quadraticCurveTo(20, -85, 55, -55); ctx.quadraticCurveTo(70, -20, 48, -5); ctx.quadraticCurveTo(40, -50, 0, -40); ctx.quadraticCurveTo(-40, -50, -50, -10); ctx.fill(); ctx.strokeStyle = c.outline; ctx.lineWidth = 4; ctx.stroke();
+        ctx.fillStyle = c.hairTip; ctx.beginPath(); ctx.moveTo(-45, -55); ctx.quadraticCurveTo(-30, -95, -5, -70); ctx.quadraticCurveTo(-25, -55, -45, -55); ctx.fill();
+        this.drawEye(ctx, 18, -5, 14, 20, c); this.drawEye(ctx, -14, -5, 14, 20, c);
+        ctx.strokeStyle = c.outline; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-8, 30); ctx.quadraticCurveTo(0, 36, 10, 30); ctx.stroke(); ctx.restore();
+    }
+    drawEye(ctx, x, y, w, h, c) {
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(x, y, w, h, 0, 0, Math.PI*2); ctx.fill(); ctx.strokeStyle = c.outline; ctx.lineWidth = 3; ctx.stroke(); ctx.fillStyle = '#7a4dff'; ctx.beginPath(); ctx.arc(x + 2, y + 2, 8, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = '#1a0a2e'; ctx.beginPath(); ctx.arc(x + 2, y + 2, 4, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x - 2, y - 4, 3, 0, Math.PI*2); ctx.fill();
     }
 }
 
-// ================= AI LOGIC =================
-function updateAI(dt, p1, p2) {
-    // Difficulty scaling
-    let reactionTime = AI_DIFF === 1 ? 0.6 : (AI_DIFF === 2 ? 0.3 : (AI_DIFF === 3 ? 0.15 : 0.05));
-    let aggression = AI_DIFF === 1 ? 0.2 : (AI_DIFF === 2 ? 0.5 : (AI_DIFF === 3 ? 0.8 : 1.0));
-    
-    if (!p2.aiTimer) p2.aiTimer = 0;
-    p2.aiTimer -= dt;
-    
-    if (p2.aiTimer <= 0) {
-        p2.aiTimer = reactionTime;
-        inputs.p2.left = false; inputs.p2.right = false; inputs.p2.jump = false; 
-        inputs.p2.punch = false; inputs.p2.kick = false; inputs.p2.block = false;
-
-        const dist = Math.abs(p1.x - p2.x);
-        
-        if (dist > 200) {
-            // Move closer
-            if (p1.x < p2.x) inputs.p2.left = true; else inputs.p2.right = true;
-            if (Math.random() < 0.1) inputs.p2.jump = true;
-        } else {
-            // Attack or Block
-            let r = Math.random();
-            if (r < aggression * 0.6) inputs.p2.punch = true;
-            else if (r < aggression * 0.8) inputs.p2.kick = true;
-            else if (r < aggression * 0.9) inputs.p2.block = true;
-            else { inputs.p2.left = true; } // retreat
+// ============================================
+// نظام المقذوفات
+// ============================================
+const projectiles = [];
+function spawnProjectile(owner, type) {
+    projectiles.push({ x: owner.x + (owner.facing * 80), y: owner.y + 150, vx: owner.facing * 1200, type: type, owner: owner, life: 2.0 });
+}
+function updateProjectiles(dt, p1, p2) {
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+        const proj = projectiles[i]; proj.x += proj.vx * dt; proj.life -= dt;
+        const target = proj.owner.isP1 ? p2 : p1; const dist = Math.abs(proj.x - target.x);
+        if (dist < 80 && Math.abs(proj.y - (target.y + 150)) < 100 && target.hitStun <= 0 && target.state !== 'block') {
+            target.hp = Math.max(0, target.hp - 15); target.hitStun = 1.0;
+            spawnBlood(target.x, target.y + 150, proj.vx > 0 ? 1 : -1);
+            projectiles.splice(i, 1); continue;
         }
+        if (proj.life <= 0 || proj.x < 0 || proj.x > 1920) projectiles.splice(i, 1);
     }
 }
-
-// ================= GAME LOOP & RENDER =================
-const p1 = new Fighter(600, 1, { skin: '#e0f7fa', hair: '#006064', outfit: '#00bcd4', outfit2: '#004d40' }, true);
-const p2 = new Fighter(RES_WIDTH - 600, -1, { skin: '#ffe0b2', hair: '#bf360c', outfit: '#ff5722', outfit2: '#3e2723' }, false);
-
-function resetGame() {
-    p1.x = 600; p1.hp = 100; p1.state = 'idle';
-    p2.x = RES_WIDTH - 600; p2.hp = 100; p2.state = 'idle';
-    particles.length = 0;
-}
-
-let lastTime = 0;
-let accumulator = 0;
-const FIXED_DT = 1 / 120; // Physics update always at 120Hz internally for stability
-
-function gameLoop(timestamp) {
-    if (!gameRunning) return;
-    
-    let dt = (timestamp - lastTime) / 1000;
-    lastTime = timestamp;
-    
-    // FPS Limiter logic
-    if (TARGET_FPS > 0 && dt < (1 / TARGET_FPS) - 0.001) {
-        requestAnimationFrame(gameLoop);
-        return;
-    }
-    
-    if (dt > 0.25) dt = 0.25; // Tab switch protection
-    time += dt;
-
-    // Physics update (Fixed time step)
-    accumulator += dt;
-    while (accumulator >= FIXED_DT) {
-        if (p1.hp > 0 && p2.hp > 0) {
-            p1.update(FIXED_DT, inputs.p1, p2);
-            if (AI_DIFF > 0 && !inputs.p2.manual) updateAI(FIXED_DT, p1, p2);
-            p2.update(FIXED_DT, inputs.p2, p1);
-            updateParticles(FIXED_DT);
-        }
-        accumulator -= FIXED_DT;
-    }
-
-    // --- RENDER ---
-    ctx.clearRect(0, 0, RES_WIDTH, RES_HEIGHT);
-    drawArena();
-    
-    // Draw characters sorted by Y (so the one further back is drawn first)
-    if (p1.y > p2.y) { p1.draw(); p2.draw(); } else { p2.draw(); p1.draw(); }
-    
-    drawParticles();
-
-    // HUD (Health Bars)
-    const barW = RES_WIDTH * 0.4;
-    const barH = 40 * (RES_WIDTH/1920);
-    const pad = 50 * (RES_WIDTH/1920);
-    
-    // P1 HP
-    ctx.fillStyle = '#333'; ctx.fillRect(pad, pad, barW, barH);
-    ctx.fillStyle = '#00ffcc'; ctx.fillRect(pad, pad, barW * (p1.hp/p1.maxHp), barH);
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.strokeRect(pad, pad, barW, barH);
-    
-    // P2 HP
-    ctx.fillStyle = '#333'; ctx.fillRect(RES_WIDTH - pad - barW, pad, barW, barH);
-    ctx.fillStyle = '#ff3333'; ctx.fillRect(RES_WIDTH - pad - barW * (p2.hp/p2.maxHp), pad, barW * (p2.hp/p2.maxHp), barH);
-    ctx.strokeStyle = '#fff'; ctx.strokeRect(RES_WIDTH - pad - barW, pad, barW, barH);
-
-    // KO Text
-    if (p1.hp <= 0 || p2.hp <= 0) {
-        ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(0, RES_HEIGHT/2 - 100, RES_WIDTH, 200);
-        ctx.fillStyle = '#ff0000'; ctx.font = `bold ${120 * (RES_WIDTH/1920)}px Arial`;
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('K.O.', RES_WIDTH/2, RES_HEIGHT/2);
-        
-        if (!window.koTimer) {
-            window.koTimer = setTimeout(() => { resetGame(); window.koTimer = null; }, 3000);
-        }
-    }
-
-    // FPS Counter
-    fpsEl.innerText = `FPS: ${Math.round(1/dt)}`;
-
-    requestAnimationFrame(gameLoop);
-}
-
-// ================= TOUCH CONTROLS SETUP =================
-function setupTouchJoystick(zoneId, player) {
-    const zone = document.getElementById(zoneId);
-    const knob = zone.querySelector('.joystick-knob');
-    let active = false;
-    let center = { x: 0, y: 0 };
-    const maxDist = 40;
-
-    zone.addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        active = true;
-        const rect = zone.getBoundingClientRect();
-        center = { x: rect.left + rect.width/2, y: rect.top + rect.height/2 };
-        updateKnob(e.touches[0]);
-    }, {passive: false});
-
-    window.addEventListener('touchmove', (e) => {
-        if (!active) return;
-        e.preventDefault();
-        updateKnob(e.touches[0]);
-    }, {passive: false});
-
-    window.addEventListener('touchend', () => {
-        active = false;
-        knob.style.transform = `translate(0px, 0px)`;
-        inputs[player].left = false; inputs[player].right = false; inputs[player].jump = false;
+function drawProjectiles(ctx) {
+    const s = scale();
+    projectiles.forEach(p => {
+        ctx.fillStyle = p.type === 'ice' ? '#00d2ff' : '#ff6b00'; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 20;
+        ctx.beginPath(); ctx.arc(p.x * s, GROUND_Y() - p.y * s, 20 * s, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
     });
+}
 
-    function updateKnob(touch) {
-        let dx = touch.clientX - center.x;
-        let dy = touch.clientY - center.y;
-        let dist = Math.sqrt(dx*dx + dy*dy);
-        let angle = Math.atan2(dy, dx);
+// ============================================
+// رسم الخلفية
+// ============================================
+function drawBackground(ctx) {
+    const W = canvas.width; const H = canvas.height; const groundY = GROUND_Y();
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY); skyGrad.addColorStop(0, '#2a1a5e'); skyGrad.addColorStop(0.4, '#7a4dff'); skyGrad.addColorStop(0.7, '#ff6ba8'); skyGrad.addColorStop(1, '#ffb26b'); ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, W, groundY);
+    ctx.fillStyle = '#ffe5a0'; ctx.beginPath(); ctx.arc(W * 0.72, groundY * 0.55, W * 0.08, 0, Math.PI * 2); ctx.fill();
+    drawMountains(ctx, groundY, H * 0.35, '#5a3a8a', 0.35); drawMountains(ctx, groundY, H * 0.22, '#3a2060', 0.55);
+    const groundGrad = ctx.createLinearGradient(0, groundY, 0, H); groundGrad.addColorStop(0, '#4a2a6e'); groundGrad.addColorStop(1, '#1a0a2e'); ctx.fillStyle = groundGrad; ctx.fillRect(0, groundY, W, H - groundY); ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(W, groundY); ctx.stroke();
+}
+function drawMountains(ctx, baseY, peakHeight, color, roughness) {
+    const W = canvas.width; ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, baseY); const steps = 12; for (let i = 0; i <= steps; i++) { const x = (W / steps) * i; const y = baseY - peakHeight - Math.sin(i * 1.7 + roughness * 5) * peakHeight * roughness; ctx.lineTo(x, y); } ctx.lineTo(W, baseY); ctx.closePath(); ctx.fill();
+}
+function roundedRect(ctx, x, y, w, h, r, fill, outline) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r); ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); if (outline) { ctx.strokeStyle = outline; ctx.lineWidth = 5; ctx.stroke(); }
+}
+
+// ============================================
+// واجهة المستخدم
+// ============================================
+function drawUI(ctx, p1, p2) {
+    const W = canvas.width; const barWidth = W * 0.35; const barHeight = W * 0.025; const padding = W * 0.04; const y = W * 0.04;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(padding, y, barWidth, barHeight); 
+    ctx.fillStyle = '#00d2ff'; ctx.fillRect(padding, y, barWidth * (p1.hp/p1.maxHp), barHeight); 
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.strokeRect(padding, y, barWidth, barHeight);
+    
+    const p2X = W - padding - barWidth; 
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(p2X, y, barWidth, barHeight); 
+    ctx.fillStyle = '#ff6b00'; ctx.fillRect(p2X + barWidth * (1 - p2.hp/p2.maxHp), y, barWidth * (p2.hp/p2.maxHp), barHeight); 
+    ctx.strokeStyle = '#fff'; ctx.strokeRect(p2X, y, barWidth, barHeight);
+
+    if (p1.hp === 0 || p2.hp === 0) {
+        ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(0, canvas.height/2 - 100, canvas.width, 200);
+        ctx.fillStyle = '#ff0000'; ctx.font = 'bold 120px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('K.O!', canvas.width/2, canvas.height/2);
+        if (!isGameOver) { isGameOver = true; setTimeout(() => { p1.hp = 100; p2.hp = 100; p1.x = 600; p2.x = 1320; p1.hitStun = 0; p2.hitStun = 0; isGameOver = false; }, 2500); }
+    }
+}
+
+// ============================================
+// إنشاء الشخصيات والذكاء الاصطناعي
+// ============================================
+const p1 = new Fighter(600, 1, { skin: '#e0f7fa', hair: '#006064', hairTip: '#00d2ff', outfit: '#00bcd4', outfit2: '#004d40', accent: '#b2ebf2', outline: '#001f24' }, true);
+const p2 = new Fighter(1320, -1, { skin: '#ffe0b2', hair: '#bf360c', hairTip: '#ff9800', outfit: '#ff5722', outfit2: '#3e2723', accent: '#ffcc80', outline: '#2d1308' }, false);
+
+let aiTimer = 0;
+const aiInput = { left: false, right: false, jump: false, punch: false, kick: false, block: false };
+
+function updateAI(dt) {
+    if (p2.hp === 0 || p2.hitStun > 0) return;
+    aiTimer -= dt;
+    aiInput.left = false; aiInput.right = false; aiInput.jump = false; aiInput.punch = false; aiInput.kick = false; aiInput.block = false;
+    const dist = Math.abs(p1.x - p2.x);
+    if (aiTimer <= 0) {
+        if (dist > 220) { if (p1.x < p2.x) aiInput.left = true; else aiInput.right = true; aiTimer = 0.1; } 
+        else {
+            const action = Math.random();
+            if (action < 0.5) aiInput.punch = true;
+            else if (action < 0.8) aiInput.kick = true;
+            else if (action < 0.9) aiInput.block = true;
+            else aiInput.jump = true;
+            aiTimer = 0.2 + Math.random() * 0.2;
+        }
+    }
+}
+
+// ============================================
+// الحلقة الرئيسية والتحكم
+// ============================================
+let lastTime = performance.now(); let accumulator = 0; const FIXED_DT = 1 / 120; let fpsTimer = 0; let frameCount = 0;
+
+function gameLoop(now) {
+    requestAnimationFrame(gameLoop); 
+    let dt = (now - lastTime) / 1000; lastTime = now; if (dt > 0.25) dt = 0.25; accumulator += dt;
+    
+    while (accumulator >= FIXED_DT) { 
+        if (!isGameOver) { 
+            p1.update(FIXED_DT, inputs.p1, p2); 
+            updateAI(FIXED_DT); p2.update(FIXED_DT, aiInput, p1); 
+            updateProjectiles(FIXED_DT, p1, p2);
+            updateParticles(FIXED_DT); 
+        } 
+        accumulator -= FIXED_DT; 
+    }
+
+    if (shakeTimer > 0) {
+        shakeTimer -= dt;
+        const sx = (Math.random() - 0.5) * 20; const sy = (Math.random() - 0.5) * 20;
+        ctx.save(); ctx.translate(sx, sy);
+    }
+
+    drawBackground(ctx); 
+    p1.render(ctx); p2.render(ctx); 
+    drawProjectiles(ctx); drawParticles(ctx); 
+    drawUI(ctx, p1, p2);
+
+    if (shakeTimer > 0) ctx.restore();
+
+    fpsTimer += dt; frameCount++; 
+    if (fpsTimer >= 0.5) { fpsEl.textContent = 'FPS: ' + Math.round(frameCount / fpsTimer); fpsTimer = 0; frameCount = 0; }
+}
+
+// إعداد اللمس
+function setupTouch() {
+    const zone = document.getElementById('joy-p1'); const knob = zone.querySelector('.joystick-knob');
+    let active = false; let center = { x: 0, y: 0 }; const maxDist = 40;
+    zone.addEventListener('touchstart', (e) => { e.preventDefault(); active = true; const rect = zone.getBoundingClientRect(); center = { x: rect.left + rect.width/2, y: rect.top + rect.height/2 }; update(e.touches[0]); }, {passive: false});
+    window.addEventListener('touchmove', (e) => { if(!active) return; e.preventDefault(); update(e.touches[0]); }, {passive: false});
+    window.addEventListener('touchend', () => { active = false; knob.style.transform = `translate(0px, 0px)`; inputs.p1.left = inputs.p1.right = inputs.p1.jump = false; });
+    function update(touch) {
+        let dx = touch.clientX - center.x; let dy = touch.clientY - center.y;
+        let dist = Math.sqrt(dx*dx + dy*dy); let angle = Math.atan2(dy, dx);
         let moveDist = Math.min(dist, maxDist);
-        
         knob.style.transform = `translate(${Math.cos(angle)*moveDist}px, ${Math.sin(angle)*moveDist}px)`;
-        
-        inputs[player].left = Math.cos(angle) * moveDist < -10;
-        inputs[player].right = Math.cos(angle) * moveDist > 10;
-        inputs[player].jump = Math.sin(angle) * moveDist < -10;
+        inputs.p1.left = Math.cos(angle) * moveDist < -10; inputs.p1.right = Math.cos(angle) * moveDist > 10; inputs.p1.jump = Math.sin(angle) * moveDist < -10;
     }
+
+    const bindBtn = (id, key) => {
+        const btn = document.getElementById(id);
+        btn.addEventListener('touchstart', (e) => { e.preventDefault(); inputs.p1[key] = true; btn.classList.add('active'); }, {passive: false});
+        btn.addEventListener('touchend', (e) => { e.preventDefault(); inputs.p1[key] = false; btn.classList.remove('active'); });
+    };
+    bindBtn('btn-punch', 'punch'); bindBtn('btn-kick', 'kick'); bindBtn('btn-block', 'block'); bindBtn('btn-magic', 'magic');
 }
-
-function setupTouchButtons() {
-    document.querySelectorAll('.btn').forEach(btn => {
-        const player = btn.dataset.p;
-        const action = btn.dataset.a;
-        
-        btn.addEventListener('touchstart', (e) => {
-            e.preventDefault();
-            inputs[player][action] = true;
-            btn.classList.add('active');
-            if (player === 'p2') inputs.p2.manual = true; // Disable AI if P2 touches
-        }, {passive: false});
-        
-        btn.addEventListener('touchend', (e) => {
-            e.preventDefault();
-            inputs[player][action] = false;
-            btn.classList.remove('active');
-        });
-    });
-}
-
-setupTouchJoystick('joy-p1', 'p1');
-setupTouchJoystick('joy-p2', 'p2');
-setupTouchButtons();
-
+setupTouch();
+requestAnimationFrame(gameLoop);
 </script>
 </body>
 </html>
