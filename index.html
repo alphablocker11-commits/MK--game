@@ -13,6 +13,52 @@
 <body>
 <canvas id="game"></canvas>
 <div id="fps">FPS: --</div>
+
+<!-- زر الإعدادات (يظهر في الزاوية) -->
+<button id="settings-btn">⚙️</button>
+
+<!-- واجهة التحكم -->
+<div id="controls-layer">
+  <!-- أزرار اللاعب الأول (يسار) -->
+  <div id="controls-p1" class="controls-container">
+    <!-- عصا التحكم -->
+    <div id="joystick-p1" class="joystick-container">
+      <div class="joystick-stick"></div>
+    </div>
+    
+    <!-- أزرار الهجوم -->
+    <div class="action-buttons">
+      <div id="btn-punch-p1" class="action-btn punch">لكمة</div>
+      <div id="btn-kick-p1" class="action-btn kick">رفسة</div>
+      <div id="btn-block-p1" class="action-btn block">صد</div>
+    </div>
+  </div>
+
+  <!-- أزرار اللاعب الثاني (يمين) -->
+  <div id="controls-p2" class="controls-container">
+    <div id="joystick-p2" class="joystick-container">
+      <div class="joystick-stick"></div>
+    </div>
+    
+    <div class="action-buttons">
+      <div id="btn-punch-p2" class="action-btn punch">لكمة</div>
+      <div id="btn-kick-p2" class="action-btn kick">رفسة</div>
+      <div id="btn-block-p2" class="action-btn block">صد</div>
+    </div>
+  </div>
+</div>
+
+<!-- شاشة الإعدادات -->
+<div id="settings-menu">
+  <h2>إعدادات التحكم</h2>
+  <label>نوع الحركة:</label>
+  <select id="control-type">
+    <option value="joystick">عصا تحكم (Joystick)</option>
+    <option value="dpad">أزرار اتجاهات (D-Pad)</option>
+  </select>
+  <button id="close-settings">إغلاق وحفظ</button>
+</div>
+
 <script src="main.js"></script>
 <script>
   if ('serviceWorker' in navigator) {
